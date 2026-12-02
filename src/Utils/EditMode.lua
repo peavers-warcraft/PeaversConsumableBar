@@ -132,10 +132,9 @@ EditMode.ENTRIES = {
     },
     {
         key = "visibility", label = "Show The Bar", kind = "dropdown",
-        -- In the Edit Mode dialog as well as on the settings page. Whether the
-        -- bar is there mid-pull is the first thing a player goes looking for,
-        -- and three short options fit the dialog without needing room to
-        -- explain them.
+        -- No entry in this schema is `surface = "config"`. This addon's
+        -- PeaversConfig pages are Information and Items, neither of which
+        -- renders the schema, so a config-only setting is shown nowhere at all.
         section = "behaviour",
         fallback = "always", values = Bar.VISIBILITY_MODES,
         desc = "Hiding in combat is handled by the game itself, so it still "
@@ -149,7 +148,7 @@ EditMode.ENTRIES = {
     },
     {
         key = "sortMode", label = "Order", kind = "dropdown", section = "behaviour",
-        surface = "config", fallback = "category", values = Scanner.SORT_MODES,
+        fallback = "category", values = Scanner.SORT_MODES,
     },
     {
         key = "maxButtons", label = "Most Buttons", kind = "slider",
@@ -162,7 +161,7 @@ EditMode.ENTRIES = {
     },
     {
         key = "minQuality", label = "Lowest Quality", kind = "dropdown",
-        section = "behaviour", surface = "config", fallback = 1,
+        section = "behaviour", fallback = 1,
         values = QualityValues(),
     },
     {
@@ -216,7 +215,7 @@ EditMode.ENTRIES = {
     },
     {
         key = "frameStrata", label = "Layer", kind = "dropdown", section = "appearance",
-        surface = "config", fallback = "MEDIUM",
+        fallback = "MEDIUM",
         desc = "Which layer the bar sits on, if something else is covering it.",
         values = {
             { value = "LOW", label = "Low" },
