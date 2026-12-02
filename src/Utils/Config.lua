@@ -49,7 +49,12 @@ local PCBAR_DEFAULTS = {
     frameY = 240,
 
     -- Behaviour
-    visibility = "outOfCombat",
+    --
+    -- On screen in combat as well as out of it. The bar is as much for the
+    -- health potion mid-pull as for the flask before it, and a bar that
+    -- vanishes on the pull reads as broken. Hiding in combat is one dropdown
+    -- choice away for a player who wants a pre-pull checklist only.
+    visibility = "always",
     hideWhenEmpty = true,
     sortMode = "category",
 
@@ -191,10 +196,29 @@ function Config:EnsureOverrides()
     self.ignored = nil
 end
 
+--------------------------------------------------------------------------------
+-- Visibility default migration
+--
+-- Builds up to 1.0.7 defaulted to "outOfCombat", and ConfigManager writes the
+-- default to disk on the first run, so every existing save holds that value
+-- whether or not the player ever chose it. It is flipped to "always" exactly
+-- once; the marker is what stops a player who picks "Only out of combat"
+-- afterwards from having it undone at the next login.
+--------------------------------------------------------------------------------
+
+function Config:MigrateVisibility()
+    if self.visibilityMigrated then return end
+    if self.visibility == "outOfCombat" then
+        self.visibility = "always"
+    end
+    self.visibilityMigrated = true
+end
+
 local baseInitialize = Config.Initialize
 function Config:Initialize()
     baseInitialize(self)
     self:EnsureOverrides()
+    self:MigrateVisibility()
     self:Save()
 end
 
@@ -203,6 +227,8 @@ function Config:Reset()
     baseReset(self)
     self.overrides = {}
     self.ignored = nil
+    -- A reset lands on the new default already; there is nothing to migrate.
+    self.visibilityMigrated = true
     self:Save()
     return true
 end

@@ -6,10 +6,9 @@ local _, PCBar = ...
 -- The frame the buttons live on: where it sits, how the buttons are arranged on
 -- it, and when it is on screen.
 --
--- VISIBILITY IS A STATE DRIVER, NOT A SCRIPT. Hiding the bar in combat is the
--- whole point of it - a pre-combat bar in the middle of the screen during a
--- pull is clutter - but a secure button cannot be hidden by Lua once combat has
--- started. So the rule is handed to the secure environment as a macro
+-- VISIBILITY IS A STATE DRIVER, NOT A SCRIPT. The bar shows in combat by
+-- default, but a player can choose to hide it there (or show it only there),
+-- and a secure button cannot be hidden by Lua once combat has started. So the rule is handed to the secure environment as a macro
 -- conditional and the client applies it, in combat or out, without this addon
 -- running at the moment it happens.
 --
@@ -51,8 +50,8 @@ local VISIBILITY = {
 }
 
 Bar.VISIBILITY_MODES = {
-    { value = "outOfCombat", label = "Only out of combat" },
     { value = "always",      label = "Always" },
+    { value = "outOfCombat", label = "Only out of combat" },
     { value = "inCombat",    label = "Only in combat" },
 }
 
@@ -284,7 +283,7 @@ function Bar:ApplyVisibility()
     end
 
     RegisterStateDriver(self.frame, "visibility",
-        VISIBILITY[config.visibility] or VISIBILITY.outOfCombat)
+        VISIBILITY[config.visibility] or VISIBILITY.always)
 end
 
 --------------------------------------------------------------------------------

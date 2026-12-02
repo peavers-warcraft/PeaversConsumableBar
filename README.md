@@ -78,7 +78,7 @@ Anything that changes which buttons exist — looting a flask mid-fight, running
 - **Hide Conjured Items** for mage food and water
 - Rows or columns, with a configurable button size, spacing and wrap point
 - Grows left or right and up or down, so the bar can keep whichever edge you anchored it by
-- Hides in combat by default, through the game's own secure visibility rules
+- Shows always, only out of combat, or only in combat (set from Edit Mode), through the game's own secure visibility rules
 - Hides itself entirely when nothing in your bags matches
 - Stack counts and cooldown sweeps on every button, including the shared potion lockout
 - Quality-coloured borders, or a colour of your own

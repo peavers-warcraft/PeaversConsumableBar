@@ -155,6 +155,46 @@ do
 end
 
 --------------------------------------------------------------------------------
+-- Visibility default
+--
+-- Older builds defaulted to hiding in combat and wrote that default to disk, so
+-- every existing save holds it whether or not it was chosen. It flips once and
+-- only once: a player who picks it again afterwards keeps it.
+--------------------------------------------------------------------------------
+
+do
+    local config = freshConfig()
+    harness.equal("a fresh install shows the bar in combat",
+        config.visibility, "always")
+    harness.check("and is marked migrated", config.visibilityMigrated == true)
+end
+
+do
+    local config = freshConfig({ visibility = "outOfCombat" })
+    harness.equal("an old save holding the old default is flipped to always",
+        config.visibility, "always")
+end
+
+do
+    local config = freshConfig({ visibility = "inCombat" })
+    harness.equal("an old save with another choice keeps it",
+        config.visibility, "inCombat")
+end
+
+do
+    local config = freshConfig({ visibility = "outOfCombat", visibilityMigrated = true })
+    harness.equal("a choice made after the migration is not undone",
+        config.visibility, "outOfCombat")
+end
+
+do
+    local config = freshConfig({ visibility = "outOfCombat", visibilityMigrated = true })
+    config:Reset()
+    harness.equal("reset lands on always", config.visibility, "always")
+    harness.check("and stays marked migrated", config.visibilityMigrated == true)
+end
+
+--------------------------------------------------------------------------------
 -- Reset
 --------------------------------------------------------------------------------
 
