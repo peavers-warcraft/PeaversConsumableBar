@@ -132,8 +132,12 @@ EditMode.ENTRIES = {
     },
     {
         key = "visibility", label = "Show The Bar", kind = "dropdown",
-        section = "behaviour", surface = "config",
-        fallback = "outOfCombat", values = Bar.VISIBILITY_MODES,
+        -- In the Edit Mode dialog as well as on the settings page. Whether the
+        -- bar is there mid-pull is the first thing a player goes looking for,
+        -- and three short options fit the dialog without needing room to
+        -- explain them.
+        section = "behaviour",
+        fallback = "always", values = Bar.VISIBILITY_MODES,
         desc = "Hiding in combat is handled by the game itself, so it still "
             .. "works during a fight.",
     },
