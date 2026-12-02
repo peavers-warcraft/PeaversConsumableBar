@@ -208,4 +208,84 @@ do
         math.max(40, SIZE + PADDING * 2))
 end
 
+--------------------------------------------------------------------------------
+-- Pinned by the growth corner
+--
+-- The frame resizes to its buttons, so the corner it is anchored by is the edge
+-- that stays still. A drag saves BOTTOMLEFT whatever the growth says, and that
+-- is the bug this guards: "grow left" reordering the buttons while the bar
+-- still grew rightwards from its left end.
+--------------------------------------------------------------------------------
+
+-- A 1000x800 screen, and a bar whose rectangle is wherever the test says.
+local SCREEN_W, SCREEN_H = 1000, 800
+_G.UIParent = {
+    GetLeft = function() return 0 end,
+    GetRight = function() return SCREEN_W end,
+    GetBottom = function() return 0 end,
+    GetTop = function() return SCREEN_H end,
+}
+
+local function placed(rect, overrides)
+    local config = {
+        framePoint = "BOTTOMLEFT", frameRelativePoint = "BOTTOMLEFT",
+        frameX = rect.left, frameY = rect.bottom,
+        growX = "RIGHT", growY = "DOWN",
+        saves = 0,
+    }
+    function config:Save() self.saves = self.saves + 1 end
+    for key, value in pairs(overrides or {}) do config[key] = value end
+    PCBar.Config = config
+
+    local frame = stub()
+    function frame:GetLeft() return rect.left end
+    function frame:GetRight() return rect.right end
+    function frame:GetBottom() return rect.bottom end
+    function frame:GetTop() return rect.top end
+    function frame:GetScale() return 1 end
+    Bar.frame = frame
+
+    Bar:ApplyPosition()
+    return config, frame
+end
+
+local RECT = { left = 136, right = 536, bottom = 258, top = 298 }
+
+do
+    local config, frame = placed(RECT, { growX = "LEFT" })
+    harness.equal("growing left pins the bar by its top-right corner",
+        config.framePoint, "TOPRIGHT")
+    harness.equal("against the screen's top-right corner",
+        config.frameRelativePoint, "TOPRIGHT")
+    harness.equal("where its right end already was",
+        config.frameX, RECT.right - SCREEN_W)
+    harness.equal("and its top", config.frameY, RECT.top - SCREEN_H)
+    harness.equal("the frame is anchored that way now",
+        frame:placement(), ("TOPRIGHT %d,%d"):format(RECT.right - SCREEN_W, RECT.top - SCREEN_H))
+    harness.equal("and the conversion is saved", config.saves, 1)
+end
+
+do
+    local config = placed(RECT, { growX = "LEFT", growY = "UP" })
+    harness.equal("growing left and up pins the bottom-right corner",
+        config.framePoint, "BOTTOMRIGHT")
+    harness.equal("by its bottom edge", config.frameY, RECT.bottom)
+end
+
+do
+    local config = placed(RECT, {
+        framePoint = "TOPLEFT", frameRelativePoint = "TOPLEFT",
+        frameX = RECT.left, frameY = RECT.top - SCREEN_H,
+    })
+    harness.equal("a bar already pinned by its growth corner is left alone",
+        config.saves, 0)
+end
+
+do
+    local config = placed(RECT, { framePoint = "BOTTOM", frameRelativePoint = "BOTTOM" })
+    harness.equal("the old centred default converts to the growth corner",
+        config.framePoint, "TOPLEFT")
+    harness.equal("at its left edge", config.frameX, RECT.left)
+end
+
 os.exit(harness.report("layout"))
