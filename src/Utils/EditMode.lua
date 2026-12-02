@@ -103,22 +103,9 @@ EditMode.ENTRIES = {
     },
 
     -------------------------------------------------------------- position ---
-    {
-        key = "framePoint", label = "Anchor", kind = "dropdown", section = "position",
-        fallback = "BOTTOM",
-        desc = "Buttons grow right and down from the bar's top-left corner, so "
-            .. "the anchor decides which edge stays still as the number of "
-            .. "consumables changes.",
-        values = {
-            { value = "CENTER", label = "Centre" },
-            { value = "TOP", label = "Top" },
-            { value = "BOTTOM", label = "Bottom" },
-            { value = "TOPLEFT", label = "Top left" },
-            { value = "TOPRIGHT", label = "Top right" },
-            { value = "BOTTOMLEFT", label = "Bottom left" },
-            { value = "BOTTOMRIGHT", label = "Bottom right" },
-        },
-    },
+    -- No anchor choice: the bar is pinned by the corner it grows from (see
+    -- Bar.lua), so an anchor picked here would only be converted straight back.
+    -- The offsets are that corner's distance from the same corner of the screen.
     { key = "frameX", label = "X Offset", kind = "number", section = "position", default = 0 },
     { key = "frameY", label = "Y Offset", kind = "number", section = "position", default = 240 },
 
@@ -274,6 +261,9 @@ function EditMode:Register()
             config.frameRelativePoint = relativePoint or point
             config.frameX = x
             config.frameY = y
+            -- Edit Mode saves whichever corner it likes; re-express the drop
+            -- by the growth corner so that edge is the one that holds still.
+            Bar:SavePosition()
             config:Save()
         end,
 

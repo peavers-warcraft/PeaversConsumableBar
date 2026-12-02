@@ -169,7 +169,58 @@ end
 
 --------------------------------------------------------------------------------
 -- Position
+--
+-- THE BAR IS PINNED BY THE CORNER IT GROWS FROM. Grow left and the right-hand
+-- end stays where it was put; grow up and the bottom does. The frame resizes to
+-- fit its buttons, so whichever corner it is anchored by is the edge that holds
+-- still, and an anchor chosen separately from the growth (a drag saves whatever
+-- corner it likes) would mean "grow left" only reordered the buttons while the
+-- bar still grew rightwards from its left end.
 --------------------------------------------------------------------------------
+
+--- Which corner of its own frame the grid is built out from, and which way one
+--- step along each axis moves. Growing left means starting at the right-hand
+--- corner and stepping backwards, which is the same thing said twice - hence
+--- deriving both from one answer rather than letting them disagree.
+--- @return string corner, number stepX, number stepY
+local function GrowthFrom(config)
+    local toLeft = config.growX == "LEFT"
+    local toUp = config.growY == "UP"
+
+    return (toUp and "BOTTOM" or "TOP") .. (toLeft and "RIGHT" or "LEFT"),
+        toLeft and -1 or 1,
+        toUp and 1 or -1
+end
+Bar.GrowthFrom = GrowthFrom
+
+--- Re-anchor the frame by its growth corner, against the same corner of the
+--- screen, without moving it. Reads where the frame is now, so it works on a
+--- position saved by any corner: a drag, Edit Mode, or an older build.
+--- @return boolean whether the frame had a rectangle to read
+function Bar:PinToGrowthCorner()
+    local config = PCBar.Config
+    local frame = self.frame
+
+    local left, right = frame:GetLeft(), frame:GetRight()
+    local top, bottom = frame:GetTop(), frame:GetBottom()
+    if not (left and right and top and bottom) then return false end
+
+    local corner = GrowthFrom(config)
+    local scale = frame:GetScale() or 1
+    local x = config.growX == "LEFT" and (right * scale - UIParent:GetRight())
+        or (left * scale - UIParent:GetLeft())
+    local y = config.growY == "UP" and (bottom * scale - UIParent:GetBottom())
+        or (top * scale - UIParent:GetTop())
+
+    config.framePoint = corner
+    config.frameRelativePoint = corner
+    config.frameX = x
+    config.frameY = y
+
+    frame:ClearAllPoints()
+    frame:SetPoint(corner, UIParent, corner, x, y)
+    return true
+end
 
 function Bar:ApplyPosition()
     local config = PCBar.Config
@@ -182,19 +233,19 @@ function Bar:ApplyPosition()
         config.frameRelativePoint or config.framePoint or "BOTTOM",
         config.frameX or 0,
         config.frameY or 240)
+
+    -- A position saved by any other corner is converted where it stands, once:
+    -- the bar does not move, and from then on it grows away from that corner.
+    local corner = GrowthFrom(config)
+    if config.framePoint ~= corner
+        or (config.frameRelativePoint or config.framePoint) ~= corner then
+        if self:PinToGrowthCorner() then config:Save() end
+    end
 end
 
+--- Store where the bar was just dropped, by its growth corner.
 function Bar:SavePosition()
-    local config = PCBar.Config
-    local point, _, relativePoint, x, y = self.frame:GetPoint()
-
-    config.framePoint = point or "BOTTOM"
-    -- Kept separately because StopMovingOrSizing is free to leave a frame
-    -- anchored by a different corner than it was picked up by.
-    config.frameRelativePoint = relativePoint or point or "BOTTOM"
-    config.frameX = x or 0
-    config.frameY = y or 0
-    config:Save()
+    if self:PinToGrowthCorner() then PCBar.Config:Save() end
 end
 
 --- Unlocked for dragging, or held open by Edit Mode. Either way the bar is on
@@ -301,29 +352,12 @@ function Bar:AcquireButton(index)
     return button
 end
 
---- Which corner of its own frame the grid is built out from, and which way one
---- step along each axis moves. Growing left means starting at the right-hand
---- corner and stepping backwards, which is the same thing said twice - hence
---- deriving both from one answer rather than letting them disagree.
---- @return string corner, number stepX, number stepY
-local function GrowthFrom(config)
-    local toLeft = config.growX == "LEFT"
-    local toUp = config.growY == "UP"
-
-    return (toUp and "BOTTOM" or "TOP") .. (toLeft and "RIGHT" or "LEFT"),
-        toLeft and -1 or 1,
-        toUp and 1 or -1
-end
-
 --- Place the buttons and size the frame around them.
 ---
 --- The frame is resized to fit its buttons, and the buttons are anchored from
---- whichever of its corners the growth settings name. So the growth settings
---- decide the order the buttons march in, and the frame's own anchor point
---- decides which edge stays still as the number of consumables changes: a bar
---- anchored BOTTOMLEFT keeps its left edge, one anchored BOTTOM stays centred.
---- The two are worth setting together - growing left from a bar anchored
---- BOTTOMRIGHT is the arrangement that neither moves nor wraps unexpectedly.
+--- whichever of its corners the growth settings name. Bar:ApplyPosition pins the
+--- frame to the screen by that same corner, so that corner is the edge that
+--- stays still as the number of consumables changes.
 function Bar:Layout()
     local config = PCBar.Config
     local size = config.buttonSize or 36
