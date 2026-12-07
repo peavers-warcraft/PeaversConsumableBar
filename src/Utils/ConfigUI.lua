@@ -14,8 +14,9 @@ local addonName, PCBar = ...
 -- list - exactly the shape an Edit Mode dialog has no room for, and exactly the
 -- shape a settings page with a scroll bar is for.
 --
--- Keybinds, which says what each of the four priority keys would use right now
--- and opens bind mode. The keys themselves live in the game's key bindings.
+-- Keybinds, which switches the Healing, Mana, Drink and Food buttons on and
+-- off, says what each would use right now, and starts keybind mode. The keys
+-- themselves live in the game's key bindings.
 --------------------------------------------------------------------------------
 
 local ConfigUI = {}
@@ -70,7 +71,7 @@ function ConfigUI:BuildInfoPage(parentFrame)
 
         { command = "/pcbar", desc = "open the settings" },
         { command = "/pcbar list", desc = "print every consumable found, with its category" },
-        { command = "/pcbar bind", desc = "set the Healing, Mana, Drink and Food keybinds" },
+        { command = "/pcbar bind", desc = "keybind mode: hover a keybind button and press a key" },
         { command = "/pcbar unlock", desc = "show the bar so it can be dragged" },
         { command = "/pcbar lock", desc = "finish positioning" },
         { command = "/pcbar reset", desc = "restore every setting to its default" },
@@ -120,16 +121,18 @@ function ConfigUI:BuildInfoPage(parentFrame)
             .. "catches Healthstones too, since those are summoned as well, so "
             .. "leave it off if you want yours on the bar.",
 
-        { header = "Keybinds" },
-        "Four keys that always use the best thing in your bags for one job. "
-            .. "Healing uses your Healthstone, then your best healing potion on "
-            .. "the next press. Mana does the same with a mana gem and a mana "
-            .. "potion. Drink uses mage water if you have any and your best "
-            .. "water if not, and Food does the same with food. Buff food is "
-            .. "never picked, so the Food key will not eat a feast.",
-        "Hover and press to bind them, from /pcbar bind or the Keybinds tab, or "
-            .. "set them in the game's Key Bindings menu under AddOns. They work "
-            .. "with the bar hidden or switched off.",
+        { header = "Keybind buttons" },
+        "Four premade buttons at the front of the bar, each always using the "
+            .. "best thing in your bags for one job. Healing uses your "
+            .. "Healthstone, then your best healing potion on the next press. "
+            .. "Mana does the same with a mana gem and a mana potion. Drink uses "
+            .. "mage water if you have any and your best water if not, and Food "
+            .. "does the same with food. Buff food is never picked, so Food will "
+            .. "not eat a feast.",
+        "Switch them on from the Keybinds tab or Edit Mode. To bind keys, press "
+            .. "Keybind Mode on the Keybinds tab (or type /pcbar bind), hover a "
+            .. "button and press the key. They are ordinary key bindings, also "
+            .. "listed in the game's Key Bindings menu under AddOns.",
 
         { header = "Which way it grows" },
         "Grow Sideways and Grow Vertically decide the corner the buttons are "
@@ -438,6 +441,7 @@ end
 function ConfigUI:BuildKeybindsPage(parentFrame)
     local Priority = PCBar.Priority
     local KeyBind = PCBar.KeyBind
+    local config = PCBar.Config
 
     local width = parentFrame:GetWidth()
     if not width or width <= 100 then width = 360 end
@@ -447,61 +451,123 @@ function ConfigUI:BuildKeybindsPage(parentFrame)
     title:SetPoint("TOPLEFT", INDENT, -10)
 
     local intro = Style.Label(parentFrame,
-        "Each key uses the best item in your bags for its job, and moves on to the "
-            .. "next best when that runs out. Hover a slot in bind mode and press a "
-            .. "key, or set them in the game's Key Bindings menu under AddOns.",
+        "Premade buttons at the front of the bar that always use your best item for "
+            .. "the job, and move on to the next best when it runs out. Press Keybind "
+            .. "Mode, hover a button on the bar and press the key you want.",
         Style.Size.value, Style.Alpha.secondary)
     intro:SetPoint("TOPLEFT", INDENT, -40)
     intro:SetWidth(width)
     intro:SetJustifyH("LEFT")
 
-    local open = W:CreateButton(parentFrame, "Set Keybinds", {
-        width = 150,
-        onClick = function() KeyBind:Open() end,
-    })
-    open:SetPoint("TOPLEFT", INDENT, -84)
+    -- Rebuilt whole on every change and every visit, like the Items list: the
+    -- checkboxes have no setter, and keybind mode may have switched the buttons
+    -- on from elsewhere.
+    local container = CreateFrame("Frame", nil, parentFrame)
+    container:SetPoint("TOPLEFT", INDENT, -120)
+    container:SetWidth(width)
 
-    local rows = {}
-    local y = -130
-    for _, slot in ipairs(Priority.SLOTS) do
-        local row = CreateFrame("Frame", nil, parentFrame)
-        row:SetSize(width, 44)
-        row:SetPoint("TOPLEFT", INDENT, y)
+    local Populate
 
-        local icon = row:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(32, 32)
-        icon:SetPoint("LEFT", 0, 0)
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-        local label = Style.Label(row, slot.label .. "  |cff808080" .. slot.description .. "|r",
-            Style.Size.label, Style.Alpha.primary)
-        label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -1)
-
-        local keys = Style.Label(row, "", Style.Size.label, Style.Alpha.primary,
-            { color = Style.Accent })
-        keys:SetPoint("TOPRIGHT", 0, -3)
-
-        local using = Style.Label(row, "", Style.Size.value, Style.Alpha.secondary)
-        using:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 8, 1)
-        using:SetPoint("RIGHT", 0, 0)
-
-        rows[#rows + 1] = { slot = slot, icon = icon, keys = keys, using = using }
-        y = y - 50
+    local function Changed()
+        if PCBar.ApplySetting then PCBar.ApplySetting() end
+        C_Timer.After(0, Populate)
     end
 
-    local function Refresh()
-        if not InCombatLockdown() then Priority:Update() end
-        for _, row in ipairs(rows) do
-            local text, texture = KeyBind.Current(row.slot)
-            row.icon:SetTexture(texture)
-            row.using:SetText("Uses: " .. text)
-            row.keys:SetText(KeyBind.KeysText(row.slot))
+    Populate = function()
+        if container.rows then
+            container.rows:Hide()
+            container.rows:SetParent(nil)
         end
+        if not InCombatLockdown() then Priority:Update() end
+
+        local rows = CreateFrame("Frame", nil, container)
+        rows:SetPoint("TOPLEFT")
+        rows:SetWidth(width)
+        container.rows = rows
+
+        local master = W:CreateCheckbox(rows, "Show Keybind Buttons", {
+            width = width,
+            checked = config.priorityButtons and true or false,
+            onChange = function(checked)
+                config.priorityButtons = checked and true or false
+                config:Save()
+                Changed()
+            end,
+        })
+        master:SetPoint("TOPLEFT", 0, 0)
+
+        local y = -36
+        for _, slot in ipairs(Priority.SLOTS) do
+            local row = CreateFrame("Frame", nil, rows)
+            row:SetSize(width, 44)
+            row:SetPoint("TOPLEFT", 0, y)
+
+            local box = W:CreateCheckbox(row, slot.label, {
+                width = 120,
+                checked = config[slot.configKey] ~= false,
+                onChange = function(checked)
+                    config[slot.configKey] = checked and true or false
+                    config:Save()
+                    Changed()
+                end,
+            })
+            box:SetPoint("TOPLEFT", 0, 0)
+            if not config.priorityButtons then box:SetAlpha(Style.Alpha.disabled) end
+
+            local text, texture = "Nothing in your bags", nil
+            local chosen = Priority.current[slot.key] or {}
+            if #chosen > 0 then
+                local names = {}
+                for index, itemID in ipairs(chosen) do
+                    names[index] = C_Item.GetItemNameByID(itemID) or ("Item " .. itemID)
+                end
+                text = table.concat(names, ", then ")
+                texture = C_Item.GetItemIconByID(chosen[1])
+            end
+
+            local icon = row:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(16, 16)
+            icon:SetPoint("TOPLEFT", 130, -4)
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            icon:SetTexture(texture or C_Item.GetItemIconByID(slot.iconItem))
+            icon:SetDesaturated(texture == nil)
+
+            local using = Style.Label(row, text, Style.Size.value, Style.Alpha.secondary)
+            using:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+            using:SetPoint("RIGHT", -110, 0)
+
+            local keys = Style.Label(row, KeyBind.KeysText(slot), Style.Size.value,
+                Style.Alpha.primary, { color = Style.Accent })
+            keys:SetPoint("TOPRIGHT", 0, -5)
+
+            local note = Style.Label(row, slot.description, Style.Size.value, Style.Alpha.muted)
+            note:SetPoint("TOPLEFT", 130, -24)
+
+            y = y - 48
+        end
+
+        local height = math.abs(y)
+        rows:SetHeight(height)
+        container:SetHeight(height)
+        parentFrame:SetHeight(height + 150)
     end
 
-    parentFrame:HookScript("OnShow", Refresh)
-    Refresh()
-    parentFrame:SetHeight(math.abs(y) + 20)
+    local mode = W:CreateButton(parentFrame, "Keybind Mode", {
+        width = 150,
+        onClick = function()
+            KeyBind:Enter()
+            -- Out of the way, since the bar it is about to light up is likely
+            -- underneath. Back with /pcbar when done.
+            if KeyBind.active and _G.PeaversConfig and _G.PeaversConfig.MainFrame then
+                _G.PeaversConfig.MainFrame:Hide()
+            end
+            C_Timer.After(0, Populate)
+        end,
+    })
+    mode:SetPoint("TOPLEFT", INDENT, -84)
+
+    parentFrame:HookScript("OnShow", function() Populate() end)
+    Populate()
 end
 
 --------------------------------------------------------------------------------

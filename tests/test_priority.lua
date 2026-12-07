@@ -142,6 +142,22 @@ setup({ SPRING_WATER, SPRING_WATER, SPRING_WATER })
 harness.equal("collect: one entry per item", #Priority:Collect(), 1)
 
 --------------------------------------------------------------------------------
+-- Which slots are on the bar
+--------------------------------------------------------------------------------
+
+local function activeKeys(config)
+    local keys = {}
+    for index, slot in ipairs(Priority.ActiveSlots(config)) do keys[index] = slot.key end
+    return table.concat(keys, ",")
+end
+
+harness.equal("active: none until switched on", activeKeys({}), "")
+harness.equal("active: all four, in bar order", activeKeys({ priorityButtons = true }),
+    "heal,mana,drink,food")
+harness.equal("active: one dropped", activeKeys({ priorityButtons = true, priorityMana = false }),
+    "heal,drink,food")
+
+--------------------------------------------------------------------------------
 -- The slots and their bindings
 --------------------------------------------------------------------------------
 
@@ -149,6 +165,7 @@ for _, slot in ipairs(Priority.SLOTS) do
     harness.check("slot " .. slot.key .. ": a binding name",
         _G["BINDING_NAME_" .. slot.command] ~= nil)
 end
+harness.equal("slot mana: its setting", Priority.BY_KEY.mana.configKey, "priorityMana")
 harness.equal("slot heal: the command Bindings.xml lists",
     Priority.BY_KEY.heal.command, "CLICK PeaversConsumableBarHealing:LeftButton")
 

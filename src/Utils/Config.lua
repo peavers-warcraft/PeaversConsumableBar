@@ -84,6 +84,17 @@ local PCBAR_DEFAULTS = {
     borderAlpha = 1,
     frameStrata = "MEDIUM",
 
+    -- The Healing, Mana, Drink and Food buttons at the front of the bar
+    -- (src/Core/Priority.lua). Off until asked for: they are keybind targets
+    -- first, and four new buttons on a bar someone has already positioned is
+    -- a surprise. Once on, each can be dropped on its own - Mana is no use to
+    -- a warrior.
+    priorityButtons = false,
+    priorityHealing = true,
+    priorityMana = true,
+    priorityDrink = true,
+    priorityFood = true,
+
     -- itemID -> true (always show) or false (never show). An item that is not
     -- in here does whatever its category says.
     --

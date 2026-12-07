@@ -3,21 +3,22 @@ local _, PCBar = ...
 --------------------------------------------------------------------------------
 -- KeyBind
 --
--- Bind mode for the four priority keybinds, the way action bar addons do it:
--- hover a slot and press the key. Escape over a slot clears its keys; Escape
--- anywhere else, or Done, leaves bind mode.
+-- Keybind mode, the way action bar addons do it: the Healing, Mana, Drink and
+-- Food buttons on the bar light up, you hover one and press the key you want.
+-- Escape over a button clears its keys; Done, or Escape anywhere else, leaves
+-- keybind mode.
 --
 -- The keys go into the game's own key bindings with SetBindingClick and are
 -- saved to whichever set is in use, per character or account-wide, exactly as
--- an action bar's are. So the Key Bindings menu shows them under AddOns, and
--- binding them there instead works just as well.
+-- an action bar's are. So the Key Bindings menu lists them under AddOns, and
+-- binding them there works just as well.
 --
--- A slot can hold more than one key, as an action button can. Pressing a key
+-- A button can hold more than one key, as an action button can. Pressing a key
 -- already bound to something else takes it over, which is what the game's own
 -- menu does too.
 --
--- Binding is refused in combat - the game does not allow it - and bind mode
--- closes itself if a fight starts.
+-- Binding is refused in combat - the game does not allow it - and keybind mode
+-- ends itself if a fight starts.
 --------------------------------------------------------------------------------
 
 local PeaversCommons = _G.PeaversCommons
@@ -25,16 +26,10 @@ local Utils = PeaversCommons.Utils
 local W = PeaversCommons.Widgets
 local Style = PeaversCommons.Style
 
-local Priority = PCBar.Priority
+local Bar = PCBar.Bar
 
 local KeyBind = {}
 PCBar.KeyBind = KeyBind
-
-local TILE_WIDTH = 300
-local TILE_HEIGHT = 44
-local ICON_SIZE = 36
-local PAD = 16
-local EMPTY_ICON = 134400 -- INV_Misc_QuestionMark
 
 -- Pressed alone, these are a modifier being held on the way to the real key.
 local MODIFIERS = {
@@ -42,6 +37,7 @@ local MODIFIERS = {
     LALT = true, RALT = true, LMETA = true, RMETA = true, UNKNOWN = true,
 }
 
+-- Left and right click are left out: binding those would take over the mouse.
 local MOUSE_BUTTONS = {
     MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5",
 }
@@ -88,6 +84,7 @@ end
 
 --- @return boolean whether it happened
 function KeyBind:Bind(slot, chord)
+    if not chord then return false end
     if InCombatLockdown() then
         Utils.Print(PCBar, "Keys cannot be bound in combat.")
         return false
@@ -122,176 +119,193 @@ function KeyBind:Clear(slot)
 end
 
 --------------------------------------------------------------------------------
--- What each slot would use right now
+-- The overlay on each slot button
+--
+-- A plain frame over the secure button, never part of it: it takes the mouse
+-- and, while hovered, the keyboard, so a press during keybind mode binds rather
+-- than drinks. Built the first time keybind mode is entered.
 --------------------------------------------------------------------------------
 
---- @return string description, number icon
-function KeyBind.Current(slot)
-    local chosen = Priority.current[slot.key] or {}
-    if #chosen == 0 then return "Nothing in your bags", EMPTY_ICON end
-
-    local names = {}
-    for index, itemID in ipairs(chosen) do
-        names[index] = C_Item.GetItemNameByID(itemID) or ("Item " .. itemID)
-    end
-    return table.concat(names, ", then "), C_Item.GetItemIconByID(chosen[1]) or EMPTY_ICON
+local function ShowOverlayTooltip(overlay, slot)
+    GameTooltip:SetOwner(overlay, "ANCHOR_RIGHT")
+    GameTooltip:SetText(slot.label)
+    GameTooltip:AddLine(slot.description, 1, 1, 1, true)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Keys: " .. KeyBind.KeysText(slot), 1, 0.82, 0)
+    GameTooltip:AddLine("Press a key to bind it. Escape clears.", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
 end
 
---------------------------------------------------------------------------------
--- The bind mode frame
---------------------------------------------------------------------------------
+local function Overlay(button)
+    if button.bindOverlay then return button.bindOverlay end
 
-local function Tile(parent, slot, index)
-    local tile = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    tile:SetSize(TILE_WIDTH, TILE_HEIGHT)
-    tile:SetPoint("TOPLEFT", PAD, -(44 + (index - 1) * (TILE_HEIGHT + 6)))
-    tile:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    tile:SetBackdropColor(0, 0, 0, 0.35)
-    tile:SetBackdropBorderColor(1, 1, 1, 0.08)
-    tile:RegisterForClicks("AnyUp")
+    local overlay = CreateFrame("Frame", nil, button.frame)
+    overlay:SetAllPoints()
+    overlay:SetFrameLevel(button.frame:GetFrameLevel() + 10)
+    overlay:EnableMouse(true)
+    overlay:EnableMouseWheel(true)
+    overlay:Hide()
 
-    local icon = tile:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(ICON_SIZE, ICON_SIZE)
-    icon:SetPoint("LEFT", 4, 0)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    tile.icon = icon
+    local tint = overlay:CreateTexture(nil, "OVERLAY")
+    tint:SetAllPoints()
+    local accent = Style.Accent or { 0.23, 0.74, 0.97 }
+    tint:SetColorTexture(accent[1] or 0.23, accent[2] or 0.74, accent[3] or 0.97, 0.5)
+    -- Half of that at rest, all of it under the cursor.
+    tint:SetAlpha(0.5)
+    overlay.tint = tint
 
-    local label = Style.Label(tile, slot.label, Style.Size.label, Style.Alpha.primary)
-    label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -2)
-
-    local keys = Style.Label(tile, "", Style.Size.label, Style.Alpha.primary,
-        { color = Style.Accent })
-    keys:SetPoint("TOPRIGHT", -8, -6)
-    tile.keys = keys
-
-    local using = Style.Label(tile, "", Style.Size.value, Style.Alpha.secondary)
-    using:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 8, 2)
-    using:SetPoint("RIGHT", -8, 0)
-    tile.using = using
+    local function Finish()
+        Bar:RefreshHotkeys()
+        if GameTooltip:IsOwned(overlay) then ShowOverlayTooltip(overlay, button.slot) end
+    end
 
     -- Keyboard only while hovered, so typing goes nowhere else for just as long
     -- as the cursor says it should.
-    tile:SetScript("OnEnter", function(self)
-        self:SetBackdropBorderColor(1, 1, 1, 0.35)
+    overlay:SetScript("OnEnter", function(self)
         self:EnableKeyboard(true)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(slot.label)
-        GameTooltip:AddLine(slot.description, 1, 1, 1, true)
-        GameTooltip:AddLine("Press a key to bind it. Escape clears.", 0.6, 0.6, 0.6, true)
-        GameTooltip:Show()
+        self.tint:SetAlpha(1)
+        if button.slot then ShowOverlayTooltip(self, button.slot) end
     end)
 
-    tile:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(1, 1, 1, 0.08)
+    overlay:SetScript("OnLeave", function(self)
         self:EnableKeyboard(false)
+        self.tint:SetAlpha(0.5)
         GameTooltip:Hide()
     end)
 
-    tile:SetScript("OnKeyDown", function(_, key)
+    overlay:SetScript("OnKeyDown", function(_, key)
+        if not button.slot then return end
         if key == "ESCAPE" then
-            KeyBind:Clear(slot)
+            KeyBind:Clear(button.slot)
         else
-            local chord = KeyBind.Chord(key)
-            if chord then KeyBind:Bind(slot, chord) end
+            KeyBind:Bind(button.slot, KeyBind.Chord(key))
         end
-        KeyBind:Refresh()
+        Finish()
     end)
 
-    -- Mouse buttons and the wheel bind too. Left and right click are left alone:
-    -- binding those would take over the mouse.
-    tile:SetScript("OnMouseDown", function(_, button)
-        if MOUSE_BUTTONS[button] then
-            KeyBind:Bind(slot, KeyBind.Chord(button))
-            KeyBind:Refresh()
+    overlay:SetScript("OnMouseDown", function(_, mouseButton)
+        if button.slot and MOUSE_BUTTONS[mouseButton] then
+            KeyBind:Bind(button.slot, KeyBind.Chord(mouseButton))
+            Finish()
         end
     end)
 
-    tile:EnableMouseWheel(true)
-    tile:SetScript("OnMouseWheel", function(_, delta)
-        KeyBind:Bind(slot, KeyBind.Chord(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN"))
-        KeyBind:Refresh()
+    overlay:SetScript("OnMouseWheel", function(_, delta)
+        if not button.slot then return end
+        KeyBind:Bind(button.slot, KeyBind.Chord(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN"))
+        Finish()
     end)
 
-    tile.slot = slot
-    return tile
+    button.bindOverlay = overlay
+    return overlay
 end
 
-function KeyBind:Build()
-    if self.frame then return self.frame end
+--------------------------------------------------------------------------------
+-- The banner that says keybind mode is on
+--------------------------------------------------------------------------------
 
-    local height = 44 + #Priority.SLOTS * (TILE_HEIGHT + 6) + 50
-    local frame = W:CreatePanel(UIParent, {
+function KeyBind:BuildBanner()
+    if self.banner then return self.banner end
+
+    local banner = W:CreatePanel(UIParent, {
         name = "PeaversConsumableBarKeyBind",
-        width = TILE_WIDTH + PAD * 2,
-        height = height,
+        width = 300,
+        height = 84,
     })
-    frame:SetPoint("CENTER", 0, 120)
-    frame:SetFrameStrata("DIALOG")
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-    frame:SetClampedToScreen(true)
-    frame:Hide()
+    banner:SetFrameStrata("DIALOG")
+    banner:SetClampedToScreen(true)
+    banner:Hide()
 
-    -- Escape closes it like any other window - when no slot is hovered, since a
-    -- hovered slot takes Escape for itself.
+    -- Escape closes it like any other window - when no button is hovered, since
+    -- a hovered button takes Escape for itself.
     tinsert(UISpecialFrames, "PeaversConsumableBarKeyBind")
 
-    local title = Style.Label(frame, "Consumable Keybinds", Style.Size.hero, Style.Alpha.primary)
-    title:SetPoint("TOPLEFT", PAD, -14)
+    local title = Style.Label(banner, "Keybind Mode", Style.Size.label, Style.Alpha.primary)
+    title:SetPoint("TOPLEFT", 12, -10)
 
-    frame.tiles = {}
-    for index, slot in ipairs(Priority.SLOTS) do
-        frame.tiles[index] = Tile(frame, slot, index)
-    end
+    local hint = Style.Label(banner,
+        "Hover a highlighted button and press a key. Escape over a button clears it.",
+        Style.Size.value, Style.Alpha.secondary, { width = 276 })
+    hint:SetPoint("TOPLEFT", 12, -28)
 
-    local done = W:CreateButton(frame, "Done", {
-        width = 100,
-        onClick = function() frame:Hide() end,
+    local done = W:CreateButton(banner, "Done", {
+        width = 80,
+        height = 20,
+        onClick = function() KeyBind:Exit() end,
     })
-    done:SetPoint("BOTTOMRIGHT", -PAD, 12)
+    done:SetPoint("BOTTOMRIGHT", -10, 8)
 
-    local hint = Style.Label(frame, "Hover a slot and press a key.", Style.Size.value, Style.Alpha.muted)
-    hint:SetPoint("BOTTOMLEFT", PAD, 18)
+    -- However it was closed - Done, Escape, or combat - the overlays go with it.
+    banner:SetScript("OnHide", function() KeyBind:Exit() end)
+    banner:RegisterEvent("PLAYER_REGEN_DISABLED")
+    banner:SetScript("OnEvent", function(self) self:Hide() end)
 
-    frame:SetScript("OnShow", function() KeyBind:Refresh() end)
-    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    frame:SetScript("OnEvent", function(self) self:Hide() end)
-
-    self.frame = frame
-    return frame
+    self.banner = banner
+    return banner
 end
 
---- Bring the tiles up to date: what each slot would use, and its keys.
-function KeyBind:Refresh()
-    local frame = self.frame
-    if not frame or not frame:IsShown() then return end
+--------------------------------------------------------------------------------
+-- Entering and leaving
+--------------------------------------------------------------------------------
 
-    for _, tile in ipairs(frame.tiles) do
-        local using, icon = KeyBind.Current(tile.slot)
-        tile.icon:SetTexture(icon)
-        tile.using:SetText(using)
-        tile.keys:SetText(KeyBind.KeysText(tile.slot))
-    end
-end
-
-function KeyBind:Open()
+--- Light up the slot buttons for binding. Switches the keybind buttons on if
+--- they were off: asking to bind them is asking to have them.
+function KeyBind:Enter()
     if InCombatLockdown() then
         Utils.Print(PCBar, "Keys cannot be bound in combat.")
         return
     end
-    -- Fresh choices, so the tiles name what a key would use right now.
-    Priority:Update()
-    self:Build():Show()
+
+    local config = PCBar.Config
+    if config.enabled == false then
+        Utils.Print(PCBar, "The bar is switched off. Turn it on in Edit Mode first.")
+        return
+    end
+
+    if not config.priorityButtons then
+        config.priorityButtons = true
+        config:Save()
+        Utils.Print(PCBar, "Keybind buttons switched on.")
+    end
+
+    -- Now rather than after the usual settle delay: the overlays need the
+    -- buttons to exist before they can sit on them.
+    PCBar.Core:ApplyConfig()
+    PCBar.Core:Rescan()
+
+    self.active = true
+    Bar:SetBindMode(true)
+
+    for _, button in pairs(Bar.slotButtons) do
+        Overlay(button):SetShown(button.slot ~= nil)
+    end
+
+    local banner = self:BuildBanner()
+    banner:ClearAllPoints()
+    banner:SetPoint("BOTTOM", Bar.frame, "TOP", 0, 10)
+    banner:Show()
+end
+
+function KeyBind:Exit()
+    if not self.active then return end
+    self.active = false
+
+    for _, button in pairs(Bar.slotButtons) do
+        if button.bindOverlay then
+            button.bindOverlay:EnableKeyboard(false)
+            button.bindOverlay:Hide()
+        end
+    end
+
+    if self.banner and self.banner:IsShown() then self.banner:Hide() end
+    Bar:SetBindMode(false)
 end
 
 function KeyBind:Toggle()
-    if self.frame and self.frame:IsShown() then
-        self.frame:Hide()
+    if self.active then
+        self:Exit()
     else
-        self:Open()
+        self:Enter()
     end
 end
 

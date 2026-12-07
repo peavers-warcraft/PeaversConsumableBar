@@ -3,17 +3,18 @@ local _, PCBar = ...
 --------------------------------------------------------------------------------
 -- Priority
 --
--- Four keybinds that always use the best thing in your bags for one job:
+-- Four premade buttons that always use the best thing in your bags for one job:
 --
 --   Healing     your Healthstone, then your best healing potion
 --   Mana        your mana gem, then your best mana potion
 --   Drink       mage water first, then the best water you carry
 --   Food        mage food first, then the best food you carry
 --
--- Each is a named secure button that never appears on screen. A key is bound
--- to it the same way any action bar addon binds one, so it lives in the game's
--- own key bindings: set it from the Key Bindings menu under AddOns, or hover
--- and press in the bind mode in src/UI/KeyBind.lua.
+-- They sit at the front of the bar when switched on, and each is a named secure
+-- button, so a key is bound to it the same way an action bar addon binds one:
+-- hover it in keybind mode (src/UI/KeyBind.lua) and press the key, or set it in
+-- the Key Bindings menu under AddOns. Either way it lives in the game's own key
+-- bindings. This file only chooses; Bar and Button draw and wire the buttons.
 --
 -- WHICH ITEMS DO WHAT IS A GENERATED LIST, NOT A GUESS. The bar files items by
 -- class and subclass, which is enough to say "potion" and not enough to say
@@ -31,7 +32,7 @@ local _, PCBar = ...
 -- rewritten the moment the stack runs out.
 --
 -- COMBAT IS A WALL, AS EVERYWHERE ELSE IN THIS ADDON. A choice made during a
--- fight is held and written when it ends.
+-- fight is held by Core with the rest of the bar and written when it ends.
 --------------------------------------------------------------------------------
 
 local Scanner = PCBar.Scanner
@@ -59,17 +60,22 @@ local BUTTON_PREFIX = "PeaversConsumableBar"
 --------------------------------------------------------------------------------
 
 Priority.SLOTS = {
+    -- iconItem: whose icon the button shows, greyed, when there is nothing to
+    -- use. Items every client has, read with GetItemIconByID, which needs no
+    -- cache and no icon path that could be renamed.
     {
         key = "heal",
         label = "Healing",
         description = "Healthstone, then your best healing potion",
         sequence = { stone = HEALS, potion = HEALS },
+        iconItem = 5512, -- Healthstone
     },
     {
         key = "mana",
         label = "Mana",
         description = "Mana gem, then your best mana potion",
         sequence = { stone = MANA, potion = MANA },
+        iconItem = 2455, -- Minor Mana Potion
     },
     {
         key = "drink",
@@ -77,6 +83,7 @@ Priority.SLOTS = {
         description = "Mage water, then your best water",
         want = DRINK,
         conjuredFirst = true,
+        iconItem = 159, -- Refreshing Spring Water
     },
     {
         key = "food",
@@ -84,12 +91,15 @@ Priority.SLOTS = {
         description = "Mage food, then your best food",
         want = FOOD,
         conjuredFirst = true,
+        iconItem = 4540, -- Tough Hunk of Bread
     },
 }
 
 Priority.BY_KEY = {}
 for _, slot in ipairs(Priority.SLOTS) do
     slot.button = BUTTON_PREFIX .. slot.label
+    -- Whether this one is on the bar, once the buttons are switched on.
+    slot.configKey = "priority" .. slot.label
     -- What the key binding is attached to, in the game's own binding names.
     slot.command = "CLICK " .. slot.button .. ":LeftButton"
     Priority.BY_KEY[slot.key] = slot
@@ -215,70 +225,32 @@ function Priority.MacroText(itemIDs)
 end
 
 --------------------------------------------------------------------------------
--- The buttons
+-- What the bar asks for
 --------------------------------------------------------------------------------
 
+-- slot key -> item IDs, from the last Update.
 Priority.current = {}
 
-local function EnsureButton(slot)
-    local button = _G[slot.button]
-    if button then return button end
-
-    button = CreateFrame("Button", slot.button, UIParent, "SecureActionButtonTemplate")
-    button:Hide()
-    -- One edge, as on the bar: both would fire the action twice per key press,
-    -- and a castsequence would skip straight past the Healthstone.
-    local onKeyDown = GetCVarBool and GetCVarBool("ActionButtonUseKeyDown")
-    button:RegisterForClicks(onKeyDown and "AnyDown" or "AnyUp")
-    return button
-end
-
---- Whether any of the keybinds has a key. When none has, and the bar is
---- switched off, there is nothing to keep up to date.
-function Priority:AnyBound()
-    if not GetBindingKey then return false end
-    for _, slot in ipairs(self.SLOTS) do
-        if GetBindingKey(slot.command) then return true end
-    end
-    return false
-end
-
---- Choose again for every slot and rewrite the buttons. Held in combat.
-function Priority:Update()
-    if InCombatLockdown() then
-        self.pending = true
-        return
-    end
-    self.pending = nil
-
-    local candidates = self:Collect()
-
-    for _, slot in ipairs(self.SLOTS) do
-        local chosen = Priority.Choose(slot, candidates)
-        self.current[slot.key] = chosen
-
-        local button = EnsureButton(slot)
-        local text = Priority.MacroText(chosen)
-        if text then
-            button:SetAttribute("type", "macro")
-            button:SetAttribute("macrotext", text)
-        else
-            button:SetAttribute("type", nil)
-            button:SetAttribute("macrotext", nil)
+--- The slots on the bar under these settings, in bar order.
+--- @param config table
+--- @return table slots
+function Priority.ActiveSlots(config)
+    local active = {}
+    if not config.priorityButtons then return active end
+    for _, slot in ipairs(Priority.SLOTS) do
+        if config[slot.configKey] ~= false then
+            active[#active + 1] = slot
         end
     end
-
-    if PCBar.KeyBind and PCBar.KeyBind.Refresh then
-        PCBar.KeyBind:Refresh()
-    end
+    return active
 end
 
---- The buttons exist from login, so a key bound to one works before the first
---- bag scan has finished.
-function Priority:Initialize()
-    if InCombatLockdown() then return end
+--- Choose again for every slot. Only reads the bags, so it is safe in combat;
+--- the buttons that act on the choice are rewritten by Bar, out of combat.
+function Priority:Update()
+    local candidates = self:Collect()
     for _, slot in ipairs(self.SLOTS) do
-        EnsureButton(slot)
+        self.current[slot.key] = Priority.Choose(slot, candidates)
     end
 end
 
