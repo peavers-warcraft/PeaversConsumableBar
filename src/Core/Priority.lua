@@ -127,21 +127,39 @@ function Priority.Unpack(value)
     return flags, (value - flags) / FLAG_BITS
 end
 
+--- Whether the character is high enough level for the item: a level 70 water
+--- is no use to a level 20 alt.
+---
+--- Read from the item's required level, not from C_Item.IsUsableItem. That can
+--- say no straight after a reload to an item the character can use perfectly
+--- well, and nothing asks again until the bags next change, so the Drink button
+--- came back empty after every /reload until the next drink.
+---
+--- An item whose data has not arrived yet is let through rather than left out,
+--- and reported as pending so the scan is run again once the data lands.
+--- @return boolean usable, boolean pending
 local function Usable(itemID)
-    local isUsable = (C_Item and C_Item.IsUsableItem) or _G.IsUsableItem
-    if not isUsable then return true end
-    -- The first return is false for an item the character cannot use yet: a
-    -- level 70 water on a level 20 alt. nil means the client does not know,
-    -- which is not a reason to leave an item out.
-    local usable = isUsable(itemID)
-    return usable ~= false
+    local getInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
+    if not getInfo then return true, false end
+
+    local minLevel = select(5, getInfo(itemID))
+    if minLevel == nil then
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(itemID)
+        end
+        return true, true
+    end
+
+    return (UnitLevel("player") or 0) >= minLevel, false
 end
 
 --- Every item in the bags the list knows about and the character can use.
 --- @return table candidates { itemID, flags, level }
+--- @return boolean pending true while some item's data is still on its way
 function Priority:Collect()
     local restores = PCBar.Restores or {}
     local candidates, seen = {}, {}
+    local pending = false
 
     for bag = Scanner.FIRST_BAG, Scanner.LastBag() do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
@@ -152,7 +170,9 @@ function Priority:Collect()
 
             if value and not seen[itemID] then
                 seen[itemID] = true
-                if Usable(itemID) then
+                local usable, waiting = Usable(itemID)
+                pending = pending or waiting
+                if usable then
                     local flags, level = Priority.Unpack(value)
                     candidates[#candidates + 1] = { itemID = itemID, flags = flags, level = level }
                 end
@@ -160,7 +180,7 @@ function Priority:Collect()
         end
     end
 
-    return candidates
+    return candidates, pending
 end
 
 --- Higher level first, then the higher item ID: of two potions at the same
@@ -247,11 +267,13 @@ end
 
 --- Choose again for every slot. Only reads the bags, so it is safe in combat;
 --- the buttons that act on the choice are rewritten by Bar, out of combat.
+--- @return boolean pending true when it should be run again once item data lands
 function Priority:Update()
-    local candidates = self:Collect()
+    local candidates, pending = self:Collect()
     for _, slot in ipairs(self.SLOTS) do
         self.current[slot.key] = Priority.Choose(slot, candidates)
     end
+    return pending
 end
 
 return Priority

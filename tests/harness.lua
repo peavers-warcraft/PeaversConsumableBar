@@ -47,8 +47,8 @@ harness.root = root
 harness.items = {}
 harness.bags = {}
 harness.loadRequests = {}
--- Item IDs IsUsableItem says no to: a water above the character's level.
-harness.unusable = {}
+-- The character's level, for items with a required level above it.
+harness.playerLevel = 80
 
 -- How many times the full item info was asked for. Retail's scan never asks, and
 -- a test says so, because "the order on retail is unchanged" should mean the
@@ -73,6 +73,7 @@ function harness.defineItem(itemID, spec)
         subclassID = spec.subclassID,
         quality = spec.quality or 1,
         level = spec.level or 1,
+        minLevel = spec.minLevel or 1,
         name = spec.name or ("Item " .. itemID),
         icon = spec.icon or 1,
         spell = spec.spell ~= false and (spec.spell or ("Use " .. itemID)) or nil,
@@ -92,7 +93,7 @@ function harness.reset()
     harness.items = {}
     harness.bags = {}
     harness.loadRequests = {}
-    harness.unusable = {}
+    harness.playerLevel = 80
     harness.itemInfoCalls = 0
 end
 
@@ -102,6 +103,7 @@ end
 
 local function install()
     _G.NUM_BAG_SLOTS = 4
+    _G.UnitLevel = function() return harness.playerLevel end
     _G.Enum = {
         ItemClass = { Consumable = 0, ItemEnhancement = 8 },
         BagIndex = { Backpack = 0, ReagentBag = 5 },
@@ -161,8 +163,8 @@ local function install()
             harness.itemInfoCalls = harness.itemInfoCalls + 1
             local item = harness.items[itemID]
             if not item or not item.cached then return nil end
-            -- itemName, itemLink, itemQuality, itemLevel
-            return item.name, nil, item.quality, item.level
+            -- itemName, itemLink, itemQuality, itemLevel, itemMinLevel
+            return item.name, nil, item.quality, item.level, item.minLevel
         end,
 
         GetItemQualityByID = function(itemID)
@@ -201,8 +203,10 @@ local function install()
             return item and item.cached or false
         end,
 
-        IsUsableItem = function(itemID)
-            return not harness.unusable[itemID], false
+        -- Says no to everything, as it can straight after a reload. Nothing
+        -- should be asking it.
+        IsUsableItem = function()
+            return false, false
         end,
 
         RequestLoadItemDataByID = function(itemID)
