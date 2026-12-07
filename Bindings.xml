@@ -1,0 +1,6 @@
+<Bindings>
+	<Binding name="CLICK PeaversConsumableBarHealing:LeftButton" header="PEAVERSCONSUMABLEBAR" category="ADDONS"/>
+	<Binding name="CLICK PeaversConsumableBarMana:LeftButton" category="ADDONS"/>
+	<Binding name="CLICK PeaversConsumableBarDrink:LeftButton" category="ADDONS"/>
+	<Binding name="CLICK PeaversConsumableBarFood:LeftButton" category="ADDONS"/>
+</Bindings>

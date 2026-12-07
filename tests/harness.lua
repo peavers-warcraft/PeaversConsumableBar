@@ -47,6 +47,8 @@ harness.root = root
 harness.items = {}
 harness.bags = {}
 harness.loadRequests = {}
+-- Item IDs IsUsableItem says no to: a water above the character's level.
+harness.unusable = {}
 
 -- How many times the full item info was asked for. Retail's scan never asks, and
 -- a test says so, because "the order on retail is unchanged" should mean the
@@ -90,6 +92,7 @@ function harness.reset()
     harness.items = {}
     harness.bags = {}
     harness.loadRequests = {}
+    harness.unusable = {}
     harness.itemInfoCalls = 0
 end
 
@@ -198,6 +201,10 @@ local function install()
             return item and item.cached or false
         end,
 
+        IsUsableItem = function(itemID)
+            return not harness.unusable[itemID], false
+        end,
+
         RequestLoadItemDataByID = function(itemID)
             harness.loadRequests[#harness.loadRequests + 1] = itemID
             -- The real client answers this asynchronously with
@@ -233,6 +240,7 @@ function harness.load(client)
         "src/Core/Categories.lua",
         "src/Core/Conjured.lua",
         "src/Core/Scanner.lua",
+        "src/Core/Priority.lua",
     }
 
     for _, file in ipairs(files) do

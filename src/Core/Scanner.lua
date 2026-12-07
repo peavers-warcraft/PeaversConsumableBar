@@ -50,6 +50,10 @@ local function LastBag()
     return last
 end
 
+-- Shared with Priority, which walks the same bags for its keybinds.
+Scanner.FIRST_BAG = FIRST_BAG
+Scanner.LastBag = LastBag
+
 --- The base item level, where the order uses it, and 0 everywhere else - which
 --- leaves retail's order exactly as it was.
 local function ItemLevel(itemID)

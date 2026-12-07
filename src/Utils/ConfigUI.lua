@@ -3,7 +3,7 @@ local addonName, PCBar = ...
 --------------------------------------------------------------------------------
 -- ConfigUI
 --
--- Two pages in PeaversConfig.
+-- Three pages in PeaversConfig.
 --
 -- Information, which is the standard page: what the addon does, the slash
 -- commands, and the notice that the settings themselves are in Edit Mode.
@@ -13,6 +13,9 @@ local addonName, PCBar = ...
 -- whole list of consumables in your bags with a row each, which is a scrolling
 -- list - exactly the shape an Edit Mode dialog has no room for, and exactly the
 -- shape a settings page with a scroll bar is for.
+--
+-- Keybinds, which says what each of the four priority keys would use right now
+-- and opens bind mode. The keys themselves live in the game's key bindings.
 --------------------------------------------------------------------------------
 
 local ConfigUI = {}
@@ -67,6 +70,7 @@ function ConfigUI:BuildInfoPage(parentFrame)
 
         { command = "/pcbar", desc = "open the settings" },
         { command = "/pcbar list", desc = "print every consumable found, with its category" },
+        { command = "/pcbar bind", desc = "set the Healing, Mana, Drink and Food keybinds" },
         { command = "/pcbar unlock", desc = "show the bar so it can be dragged" },
         { command = "/pcbar lock", desc = "finish positioning" },
         { command = "/pcbar reset", desc = "restore every setting to its default" },
@@ -115,6 +119,17 @@ function ConfigUI:BuildInfoPage(parentFrame)
         "Hide Conjured Items clears out mage food and water in one go. It "
             .. "catches Healthstones too, since those are summoned as well, so "
             .. "leave it off if you want yours on the bar.",
+
+        { header = "Keybinds" },
+        "Four keys that always use the best thing in your bags for one job. "
+            .. "Healing uses your Healthstone, then your best healing potion on "
+            .. "the next press. Mana does the same with a mana gem and a mana "
+            .. "potion. Drink uses mage water if you have any and your best "
+            .. "water if not, and Food does the same with food. Buff food is "
+            .. "never picked, so the Food key will not eat a feast.",
+        "Hover and press to bind them, from /pcbar bind or the Keybinds tab, or "
+            .. "set them in the game's Key Bindings menu under AddOns. They work "
+            .. "with the bar hidden or switched off.",
 
         { header = "Which way it grows" },
         "Grow Sideways and Grow Vertically decide the corner the buttons are "
@@ -413,6 +428,83 @@ function ConfigUI:BuildItemsPage(parentFrame)
 end
 
 --------------------------------------------------------------------------------
+-- Keybinds
+--
+-- What each key would use right now and which keys it has. Read again every
+-- time the page is shown, since PeaversConfig keeps a page once built and the
+-- bags will have changed since.
+--------------------------------------------------------------------------------
+
+function ConfigUI:BuildKeybindsPage(parentFrame)
+    local Priority = PCBar.Priority
+    local KeyBind = PCBar.KeyBind
+
+    local width = parentFrame:GetWidth()
+    if not width or width <= 100 then width = 360 end
+    width = width - (INDENT * 2) - 10
+
+    local title = Style.Label(parentFrame, "Keybinds", Style.Size.hero, Style.Alpha.primary)
+    title:SetPoint("TOPLEFT", INDENT, -10)
+
+    local intro = Style.Label(parentFrame,
+        "Each key uses the best item in your bags for its job, and moves on to the "
+            .. "next best when that runs out. Hover a slot in bind mode and press a "
+            .. "key, or set them in the game's Key Bindings menu under AddOns.",
+        Style.Size.value, Style.Alpha.secondary)
+    intro:SetPoint("TOPLEFT", INDENT, -40)
+    intro:SetWidth(width)
+    intro:SetJustifyH("LEFT")
+
+    local open = W:CreateButton(parentFrame, "Set Keybinds", {
+        width = 150,
+        onClick = function() KeyBind:Open() end,
+    })
+    open:SetPoint("TOPLEFT", INDENT, -84)
+
+    local rows = {}
+    local y = -130
+    for _, slot in ipairs(Priority.SLOTS) do
+        local row = CreateFrame("Frame", nil, parentFrame)
+        row:SetSize(width, 44)
+        row:SetPoint("TOPLEFT", INDENT, y)
+
+        local icon = row:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(32, 32)
+        icon:SetPoint("LEFT", 0, 0)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        local label = Style.Label(row, slot.label .. "  |cff808080" .. slot.description .. "|r",
+            Style.Size.label, Style.Alpha.primary)
+        label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, -1)
+
+        local keys = Style.Label(row, "", Style.Size.label, Style.Alpha.primary,
+            { color = Style.Accent })
+        keys:SetPoint("TOPRIGHT", 0, -3)
+
+        local using = Style.Label(row, "", Style.Size.value, Style.Alpha.secondary)
+        using:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 8, 1)
+        using:SetPoint("RIGHT", 0, 0)
+
+        rows[#rows + 1] = { slot = slot, icon = icon, keys = keys, using = using }
+        y = y - 50
+    end
+
+    local function Refresh()
+        if not InCombatLockdown() then Priority:Update() end
+        for _, row in ipairs(rows) do
+            local text, texture = KeyBind.Current(row.slot)
+            row.icon:SetTexture(texture)
+            row.using:SetText("Uses: " .. text)
+            row.keys:SetText(KeyBind.KeysText(row.slot))
+        end
+    end
+
+    parentFrame:HookScript("OnShow", Refresh)
+    Refresh()
+    parentFrame:SetHeight(math.abs(y) + 20)
+end
+
+--------------------------------------------------------------------------------
 -- Page registration
 --------------------------------------------------------------------------------
 
@@ -420,6 +512,7 @@ function ConfigUI:GetPages()
     return {
         { key = "info", label = "Information", builder = function(f) self:BuildInfoPage(f) end },
         { key = "items", label = "Items", builder = function(f) self:BuildItemsPage(f) end },
+        { key = "keybinds", label = "Keybinds", builder = function(f) self:BuildKeybindsPage(f) end },
     }
 end
 

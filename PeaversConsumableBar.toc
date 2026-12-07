@@ -14,12 +14,15 @@
 Changelog.lua
 
 src\Data\ForeverEnhancements.lua
+src\Data\Restores.lua
 src\Core\Categories.lua
 src\Core\Conjured.lua
 src\Core\Scanner.lua
+src\Core\Priority.lua
 
 src\UI\Button.lua
 src\UI\Bar.lua
+src\UI\KeyBind.lua
 
 src\Utils\Config.lua
 src\Utils\EditMode.lua

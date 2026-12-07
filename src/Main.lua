@@ -51,6 +51,9 @@ PeaversCommons.SlashCommands:Register(addonName, "pcbar", {
                 shown and "on the bar" or "not shown"))
         end
     end,
+    bind = function()
+        PCBar.KeyBind:Toggle()
+    end,
     reset = function()
         PCBar.Config:Reset()
         PCBar.Core:ApplyConfig()
@@ -63,6 +66,7 @@ PeaversCommons.SlashCommands:Register(addonName, "pcbar", {
         Utils.Print(PCBar, "Commands:")
         print("  /pcbar - Open settings")
         print("  /pcbar list - Print every consumable found, with its category")
+        print("  /pcbar bind - Set the Healing, Mana, Drink and Food keybinds")
         print("  /pcbar unlock - Show the bar so it can be dragged")
         print("  /pcbar lock - Finish positioning")
         print("  /pcbar reset - Restore every setting to its default")
