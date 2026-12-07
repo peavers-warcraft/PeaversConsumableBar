@@ -77,7 +77,7 @@ Knowing which consumables heal and which restore mana needs more than the item's
 
 ## In combat
 
-The bar hides itself in combat by default, and that is handled by the game rather than by this addon. It has to be: no addon may touch a button that can use an item once a fight has started. The rule is handed to the secure environment as a macro conditional before combat and the client applies it, so it works during the pull whether or not this addon is doing anything at all.
+The bar stays on screen in combat by default, so the health potion mid-pull is as close as the flask before it. **Show The Bar** in Edit Mode can hide it in combat, or show it only in combat, and that rule is handled by the game rather than by this addon. It has to be: no addon may touch a button that can use an item once a fight has started. The rule is handed to the secure environment as a macro conditional before combat and the client applies it, so it works during the pull whether or not this addon is doing anything at all.
 
 Anything that changes which buttons exist — looting a flask mid-fight, running out of food — waits for combat to end and is applied then. Counts and cooldown sweeps keep updating throughout.
 
