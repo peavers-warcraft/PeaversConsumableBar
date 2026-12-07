@@ -54,18 +54,20 @@ Only the *difference* from the category is remembered, never the current answer 
 
 Not sure which category something is in? `/pcbar list` prints every consumable it found with its category and whether it is on the bar. An item you have spoken for and then run out of keeps a row at the bottom of the Items page with a **Reset** button, so one choice can be undone without clearing them all.
 
-## Keybinds
+## Keybind buttons
 
-Four keys that always use the best thing in your bags for one job:
+Four premade buttons that sit at the front of the bar and always use the best thing in your bags for one job:
 
-| Key | Uses |
+| Button | Uses |
 |---|---|
 | **Healing** | Your Healthstone, then your best healing potion on the next press |
 | **Mana** | Your mana gem, then your best mana potion |
 | **Drink** | Mage water if you have any, otherwise your best water |
 | **Food** | Mage food if you have any, otherwise your best food |
 
-Set them the way you set an action bar addon's keys: `/pcbar bind` (or **Set Keybinds** on the Keybinds tab) opens bind mode, where you hover a slot and press a key. Escape over a slot clears it. Or set them in the game's own **Key Bindings** menu, under **AddOns → Peavers Consumable Bar**. Either way they are ordinary key bindings, saved with the rest of yours, and they work with the bar hidden or switched off.
+They are off until you switch them on, with **Show Keybind Buttons** on the Keybinds tab or in Edit Mode under Keybind Buttons, and each of the four can be dropped on its own. A button with nothing to use stays on the bar, greyed out, so the bar does not reshuffle when a stack runs out.
+
+Bind keys the way you would on an action bar addon: press **Keybind Mode** on the Keybinds tab (or type `/pcbar bind`), and the buttons light up. Hover one and press the key you want; Escape over a button clears it, and **Done** leaves keybind mode. The bound key shows on the button. They are ordinary key bindings, saved with the rest of yours, and also listed in the game's own **Key Bindings** menu under **AddOns → Peavers Consumable Bar**.
 
 "Best" means the highest item level you can use, with conjured items first for drink and food. Buff food is never picked, so the Food key will not eat the feast you were saving, and potions that only work in one zone or in battlegrounds are left out.
 
@@ -95,7 +97,7 @@ Anything that changes which buttons exist — looting a flask mid-fight, running
 - Works on WoW Forever, with its oils, stones and rogue poisons where you would look for them
 - Per-item switches that overrule the category both ways — show one item from a category you keep off, or hide one from a category you keep on
 - **Hide Conjured Items** for mage food and water
-- Keybinds for Healing, Mana, Drink and Food that always use your best item: Healthstone before potion, mage water before bought water
+- Optional Healing, Mana, Drink and Food buttons that always use your best item (Healthstone before potion, mage water before bought water), bound to keys by hovering them in keybind mode
 - Rows or columns, with a configurable button size, spacing and wrap point
 - Grows left or right and up or down, so the bar can keep whichever edge you anchored it by
 - Shows always, only out of combat, or only in combat (set from Edit Mode), through the game's own secure visibility rules
@@ -120,7 +122,7 @@ To move it, press Escape and choose **Edit Mode**, then select the consumable ba
 
 - `/pcbar` - Open settings
 - `/pcbar list` - Print every consumable found, with its category
-- `/pcbar bind` - Set the Healing, Mana, Drink and Food keybinds
+- `/pcbar bind` - Keybind mode: hover a keybind button and press a key
 - `/pcbar unlock` - Show the bar so it can be dragged
 - `/pcbar lock` - Finish positioning
 - `/pcbar reset` - Restore every setting to its default

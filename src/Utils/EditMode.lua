@@ -40,6 +40,7 @@ EditMode.SECTIONS = {
     { key = "position", label = "Position" },
     { key = "behaviour", label = "Behaviour" },
     { key = "contents", label = "What To Show" },
+    { key = "keybinds", label = "Keybind Buttons" },
     { key = "appearance", label = "Appearance" },
 }
 
@@ -215,6 +216,25 @@ EditMode.ENTRIES = {
 
 for _, entry in ipairs(CategoryEntries()) do
     EditMode.ENTRIES[#EditMode.ENTRIES + 1] = entry
+end
+
+-- The slot buttons. Keys are bound to them from keybind mode, which has a button
+-- of its own on the Keybinds page in /pcbar - an Edit Mode dialog has no kind of
+-- entry for "do something" rather than "set something".
+EditMode.ENTRIES[#EditMode.ENTRIES + 1] = {
+    key = "priorityButtons", label = "Show Keybind Buttons", kind = "checkbox",
+    section = "keybinds", default = false, revealsOthers = true,
+    desc = "Healing, Mana, Drink and Food buttons at the front of the bar, each "
+        .. "always using your best item for the job. Bind keys to them from "
+        .. "/pcbar bind.",
+}
+for _, slot in ipairs(PCBar.Priority.SLOTS) do
+    EditMode.ENTRIES[#EditMode.ENTRIES + 1] = {
+        key = slot.configKey, label = slot.label, kind = "checkbox",
+        section = "keybinds", default = true,
+        desc = slot.description .. ".",
+        hidden = function(cfg) return not cfg.priorityButtons end,
+    }
 end
 
 --------------------------------------------------------------------------------

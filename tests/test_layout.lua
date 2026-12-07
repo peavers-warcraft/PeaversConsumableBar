@@ -83,6 +83,8 @@ local function layout(count, overrides)
         Bar.items[index] = { itemID = index }
         Bar.buttons[index] = { frame = stub() }
     end
+    -- Layout walks what is placed: slot buttons first, then the pool.
+    Bar.placed = Bar.buttons
 
     Bar:Layout()
 

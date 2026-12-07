@@ -17,6 +17,11 @@ local _, PCBar = ...
 -- that shrank would leak a frame per bag change; this one costs one frame per
 -- consumable the player has ever carried in a session.
 --
+-- SLOT BUTTONS COME FIRST. With the keybind buttons switched on, Healing, Mana,
+-- Drink and Food lead the bar, in that order, ahead of whatever the bags hold.
+-- They are not pooled: each has a fixed frame name for a key binding to point
+-- at, so each is built once and kept.
+--
 -- IDLE COST IS ZERO. There is no OnUpdate anywhere in this addon. The cooldown
 -- sweep is a Cooldown widget, which the client animates itself, and everything
 -- else is driven by bag events.
@@ -29,6 +34,10 @@ PCBar.Bar = Bar
 
 Bar.buttons = {}
 Bar.items = {}
+-- Every Button on the bar right now, slot buttons first, in layout order.
+Bar.placed = {}
+-- slot key -> Button, built the first time its slot is switched on.
+Bar.slotButtons = {}
 Bar.unlocked = false
 
 local PADDING = 2
@@ -136,7 +145,7 @@ function Bar:ApplyAlpha()
     local config = PCBar.Config
     if not self.frame then return end
 
-    if self:IsPositioning() then
+    if self:IsPositioning() or self.bindMode then
         self.frame:SetAlpha(1)
         return
     end
@@ -317,15 +326,16 @@ function Bar:ApplyVisibility()
         return
     end
 
-    -- While it is being positioned the bar stays on screen whatever the rule
-    -- says, and whether or not there is anything in the bags to put on it.
-    if self:IsPositioning() then
+    -- While it is being positioned, or keys are being bound to it, the bar stays
+    -- on screen whatever the rule says, and whether or not there is anything in
+    -- the bags to put on it.
+    if self:IsPositioning() or self.bindMode then
         UnregisterStateDriver(self.frame, "visibility")
         self.frame:Show()
         return
     end
 
-    if #self.items == 0 and config.hideWhenEmpty ~= false then
+    if #self.placed == 0 and config.hideWhenEmpty ~= false then
         UnregisterStateDriver(self.frame, "visibility")
         -- Safe even mid-combat: the bar frame itself is unprotected, and with no
         -- items on it there is no secure button to take down with it.
@@ -352,6 +362,17 @@ function Bar:AcquireButton(index)
     return button
 end
 
+function Bar:AcquireSlotButton(slot)
+    local button = self.slotButtons[slot.key]
+    if button then return button end
+
+    button = Button.New(self.frame, 0, function(hovered)
+        self:SetHovered(hovered)
+    end, slot.button)
+    self.slotButtons[slot.key] = button
+    return button
+end
+
 --- Place the buttons and size the frame around them.
 ---
 --- The frame is resized to fit its buttons, and the buttons are anchored from
@@ -363,13 +384,13 @@ function Bar:Layout()
     local size = config.buttonSize or 36
     local spacing = config.buttonSpacing or 2
     local perLine = math.max(1, config.buttonsPerLine or 12)
-    local count = #self.items
+    local count = #self.placed
     local vertical = config.orientation == "vertical"
 
     local corner, stepX, stepY = GrowthFrom(config)
 
     for index = 1, count do
-        local button = self.buttons[index]
+        local button = self.placed[index]
         if button then
             local offset = index - 1
             local column, row
@@ -416,17 +437,37 @@ end
 --- @param items table scanner entries, already ordered
 function Bar:Apply(items)
     self:Initialize()
+    local config = PCBar.Config
+    local Priority = PCBar.Priority
     self.items = items
+
+    local placed, active = {}, {}
+
+    local slots = (Priority and config.enabled ~= false) and Priority.ActiveSlots(config) or {}
+    for _, slot in ipairs(slots) do
+        local button = self:AcquireSlotButton(slot)
+        button:Layout(config)
+        button:SetSlot(slot, Priority.current[slot.key] or {})
+        placed[#placed + 1] = button
+        active[slot.key] = true
+    end
+
+    for key, button in pairs(self.slotButtons) do
+        if not active[key] then button:Release() end
+    end
 
     for index = 1, #items do
         local button = self:AcquireButton(index)
-        button:Layout(PCBar.Config)
+        button:Layout(config)
         button:SetItem(items[index])
+        placed[#placed + 1] = button
     end
 
     for index = #items + 1, #self.buttons do
         self.buttons[index]:Release()
     end
+
+    self.placed = placed
 
     self:Layout()
     self:ApplyChrome()
@@ -440,9 +481,16 @@ end
 function Bar:ApplyConfig()
     if not self.frame then return end
 
-    for index = 1, #self.items do
-        local button = self.buttons[index]
-        if button then button:Layout(PCBar.Config) end
+    -- Switched off, the slot buttons are emptied as well as hidden, so a key
+    -- bound to one does nothing rather than using an item off a bar the player
+    -- turned off. Switching back on rescans, which fills them again.
+    if PCBar.Config.enabled == false then
+        for _, button in pairs(self.slotButtons) do button:Release() end
+        self.placed = {}
+    end
+
+    for _, button in ipairs(self.placed) do
+        button:Layout(PCBar.Config)
     end
 
     self:Layout()
@@ -454,10 +502,24 @@ end
 --- Counts and cooldown sweeps. Safe in combat, and the only thing that runs
 --- while the player is fighting.
 function Bar:Refresh()
-    for index = 1, #self.items do
-        local button = self.buttons[index]
-        if button then button:Refresh() end
+    for _, button in ipairs(self.placed) do
+        button:Refresh()
     end
+end
+
+--- After a key binding changes. Safe in combat.
+function Bar:RefreshHotkeys()
+    for _, button in pairs(self.slotButtons) do
+        button:RefreshHotkey()
+    end
+end
+
+--- Keybind mode keeps the bar on screen and at full opacity, as positioning
+--- does, without the drag handle or the painted backdrop.
+function Bar:SetBindMode(active)
+    self.bindMode = active and true or false
+    self:ApplyAlpha()
+    self:ApplyVisibility()
 end
 
 return Bar

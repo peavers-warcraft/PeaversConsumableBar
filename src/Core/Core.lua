@@ -53,15 +53,8 @@ local function Enabled()
     return PCBar.Config.enabled ~= false
 end
 
---- The keybinds work with the bar switched off, so a scan is still worth
---- running while any of them has a key. With the bar off and no key bound,
---- nothing is.
-local function Wanted()
-    return Enabled() or Priority:AnyBound()
-end
-
 function Core:ScheduleRescan()
-    if not Wanted() then return end
+    if not Enabled() then return end
     if self.rescanQueued then return end
     self.rescanQueued = true
 
@@ -72,8 +65,8 @@ function Core:ScheduleRescan()
 end
 
 function Core:Rescan()
+    -- Before the scan, so the slot buttons Bar:Apply builds read this bag state.
     Priority:Update()
-    if not Enabled() then return end
 
     local items, incomplete = Scanner:Scan(PCBar.Config)
     self.waitingOnItemData = incomplete
@@ -164,9 +157,6 @@ function Core:BindEvents()
         elseif self.pendingItems then
             self:ApplyItems(self.pendingItems)
         end
-        if Priority.pending then
-            Priority:Update()
-        end
     end)
 
     -- A level gained can make a better water usable.
@@ -174,11 +164,9 @@ function Core:BindEvents()
         self:ScheduleRescan()
     end)
 
-    -- A key bound while the bar is off is the first reason to keep the
-    -- keybinds up to date, and the first scan has to come from somewhere.
+    -- The hotkey labels on the slot buttons. Text only, so safe in combat.
     Events:RegisterEvent("UPDATE_BINDINGS", function()
-        if not Enabled() then self:ScheduleRescan() end
-        if PCBar.KeyBind then PCBar.KeyBind:Refresh() end
+        Bar:RefreshHotkeys()
     end)
 
     -- Zoning rebuilds the bags from the server, and a reload lands here with an
@@ -193,7 +181,6 @@ end
 --------------------------------------------------------------------------------
 
 function Core:Initialize()
-    Priority:Initialize()
     Bar:Initialize()
     Bar:SetUnlocked(false)
     self:BindEvents()
