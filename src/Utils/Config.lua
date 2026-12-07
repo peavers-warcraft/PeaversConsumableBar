@@ -95,6 +95,12 @@ local PCBAR_DEFAULTS = {
     priorityDrink = true,
     priorityFood = true,
 
+    -- What sits between the keybind buttons and your own items: a line a
+    -- little taller than the buttons, a dash, or nothing. On by default, since
+    -- the point of it is telling the two apart at a glance.
+    prioritySeparator = "line",
+    separatorPadding = 4,
+
     -- itemID -> true (always show) or false (never show). An item that is not
     -- in here does whatever its category says.
     --

@@ -67,6 +67,8 @@ Four premade buttons that sit at the front of the bar and always use the best th
 
 They are off until you switch them on, with **Show Keybind Buttons** on the Keybinds tab or in Edit Mode under Keybind Buttons, and each of the four can be dropped on its own. A button with nothing to use stays on the bar, greyed out, so the bar does not reshuffle when a stack runs out.
 
+A separator sits between the keybind buttons and your own items so the two are easy to tell apart: a line a little taller than the buttons by default, or a dash, or nothing. Pick it with **Separator** in Edit Mode under Keybind Buttons, and set the space either side of it with **Separator Padding**.
+
 Bind keys the way you would on an action bar addon: press **Keybind Mode** on the Keybinds tab (or type `/pcbar bind`), and the buttons light up. Hover one and press the key you want; Escape over a button clears it, and **Done** leaves keybind mode. The bound key shows on the button. They are ordinary key bindings, saved with the rest of yours, and also listed in the game's own **Key Bindings** menu under **AddOns → Peavers Consumable Bar**.
 
 "Best" means the highest item level you can use, with conjured items first for drink and food. Buff food is never picked, so the Food key will not eat the feast you were saving, and potions that only work in one zone or in battlegrounds are left out.
@@ -97,7 +99,7 @@ Anything that changes which buttons exist — looting a flask mid-fight, running
 - Works on WoW Forever, with its oils, stones and rogue poisons where you would look for them
 - Per-item switches that overrule the category both ways — show one item from a category you keep off, or hide one from a category you keep on
 - **Hide Conjured Items** for mage food and water
-- Optional Healing, Mana, Drink and Food buttons that always use your best item (Healthstone before potion, mage water before bought water), bound to keys by hovering them in keybind mode
+- Optional Healing, Mana, Drink and Food buttons that always use your best item (Healthstone before potion, mage water before bought water), bound to keys by hovering them in keybind mode, and set apart from your items by a line or a dash
 - Rows or columns, with a configurable button size, spacing and wrap point
 - Grows left or right and up or down, so the bar can keep whichever edge you anchored it by
 - Shows always, only out of combat, or only in combat (set from Edit Mode), through the game's own secure visibility rules
