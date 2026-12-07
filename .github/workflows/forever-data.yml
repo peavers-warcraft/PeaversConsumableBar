@@ -1,12 +1,14 @@
 name: Forever data
 
 # Every Tuesday, after the patch: rebuild src/Data/ForeverEnhancements.lua from
-# the newest WoW Forever build on wago.tools (scripts/forever_enhancements.py).
+# the newest WoW Forever build on wago.tools (scripts/forever_enhancements.py),
+# and src/Data/Restores.lua - what the keybinds use - from the newest retail and
+# Forever builds (scripts/restores.py).
 #
-# Only a change to the list of items counts. The file's header names the build it
-# came from, and a new build with the same items is not worth a release, so that
-# line is ignored when deciding. A real change is tested against the full suite,
-# committed to master and released. No change means nothing happens.
+# Only a change to the lists of items counts. Each file's header names the builds
+# it came from, and a new build with the same items is not worth a release, so
+# those lines are ignored when deciding. A real change is tested against the full
+# suite, committed to master and released. No change means nothing happens.
 
 on:
   schedule:
@@ -37,25 +39,28 @@ jobs:
       - name: Rebuild the list from the newest Forever build
         run: python3 scripts/forever_enhancements.py
 
+      - name: Rebuild the keybinds' list from the newest retail and Forever builds
+        run: python3 scripts/restores.py
+
       - name: Did the items change?
         id: diff
         run: |
-          # -I drops hunks whose every line matches: the header's build stamp.
-          if git diff --quiet -I '^-- WoW Forever ' -- src/Data/ForeverEnhancements.lua; then
+          # -I drops hunks whose every line matches: the headers' build stamps.
+          if git diff --quiet -I '^-- WoW Forever ' -I '^-- Retail ' -- src/Data/; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Same items as the committed list; nothing to do."
+            echo "Same items as the committed lists; nothing to do."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            git diff -- src/Data/ForeverEnhancements.lua
+            git diff -- src/Data/
           fi
 
       - name: Install Lua 5.1
         if: steps.diff.outputs.changed == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
 
-      # The Forever tests read the committed file and check for the stones, oils
-      # and poisons everyone carries, so a selection the script got wrong stops
-      # here instead of reaching players.
+      # The Forever and priority tests read the committed files and check for
+      # the stones, oils, poisons, potions and water everyone carries, so a
+      # selection a script got wrong stops here instead of reaching players.
       - name: Test against the new list
         if: steps.diff.outputs.changed == 'true'
         run: bash tests/run.sh
@@ -68,9 +73,9 @@ jobs:
           build=$(sed -n 's/^-- WoW Forever \([0-9.]*\):.*/\1/p' src/Data/ForeverEnhancements.lua)
           git config user.name "Chris Turner"
           git config user.email "peavers@gmail.com"
-          git add src/Data/ForeverEnhancements.lua
+          git add src/Data/
           # A fix: subject, so the in-game changelog says what changed for players.
-          git commit -m "fix: Updates Oils, Stones & Kits for WoW Forever ${build}"
+          git commit -m "fix: Updates consumable data for WoW Forever ${build} and retail"
           git push origin HEAD:master
           # A push made with GITHUB_TOKEN starts no workflows, so Release would
           # never see it. workflow_dispatch is the one event that token may start.
