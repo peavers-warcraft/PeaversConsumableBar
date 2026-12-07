@@ -66,10 +66,10 @@ end
 
 function Core:Rescan()
     -- Before the scan, so the slot buttons Bar:Apply builds read this bag state.
-    Priority:Update()
+    local choosing = Priority:Update()
 
     local items, incomplete = Scanner:Scan(PCBar.Config)
-    self.waitingOnItemData = incomplete
+    self.waitingOnItemData = incomplete or choosing
     self:ApplyItems(items)
 end
 

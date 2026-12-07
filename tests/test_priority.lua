@@ -103,9 +103,33 @@ harness.equal("heal: Demonic Healthstone first, Fleeting next",
     macro("heal"), "/castsequence reset=combat item:224464, item:245918")
 
 setup({ POTION_NEW, POTION_OLD })
-harness.unusable[POTION_NEW] = true
-harness.equal("heal: a potion the character cannot use is passed over",
+harness.items[POTION_NEW].minLevel = 90
+harness.equal("heal: a potion above the character's level is passed over",
     macro("heal"), "/use item:211880")
+
+setup({ POTION_NEW, POTION_OLD })
+harness.items[POTION_NEW].minLevel = 80
+harness.equal("heal: a potion at exactly the character's level is used",
+    macro("heal"), "/use item:" .. POTION_NEW)
+
+-- Straight after a reload IsUsableItem can say no to everything. The harness's
+-- stub always does, so every choice in this file is also the regression test
+-- for the Drink button coming back empty after /reload.
+setup({ HIGH_WATER })
+harness.equal("drink: chosen even while IsUsableItem says no",
+    macro("drink"), "/use item:" .. HIGH_WATER)
+
+do
+    setup({ HIGH_WATER, SPRING_WATER })
+    harness.items[HIGH_WATER].cached = false
+    harness.equal("drink: an item whose data has not arrived is not left out",
+        macro("drink"), "/use item:" .. HIGH_WATER)
+    harness.equal("and its data is asked for", harness.loadRequests[1], HIGH_WATER)
+    harness.equal("and the update says to run again", Priority:Update(), true)
+
+    harness.items[HIGH_WATER].cached = true
+    harness.equal("once it lands, nothing is pending", Priority:Update(), false)
+end
 
 setup({ FEAST, FLASK })
 harness.equal("heal: nothing is no macro", macro("heal"), nil)
