@@ -54,6 +54,25 @@ Only the *difference* from the category is remembered, never the current answer 
 
 Not sure which category something is in? `/pcbar list` prints every consumable it found with its category and whether it is on the bar. An item you have spoken for and then run out of keeps a row at the bottom of the Items page with a **Reset** button, so one choice can be undone without clearing them all.
 
+## Keybinds
+
+Four keys that always use the best thing in your bags for one job:
+
+| Key | Uses |
+|---|---|
+| **Healing** | Your Healthstone, then your best healing potion on the next press |
+| **Mana** | Your mana gem, then your best mana potion |
+| **Drink** | Mage water if you have any, otherwise your best water |
+| **Food** | Mage food if you have any, otherwise your best food |
+
+Set them the way you set an action bar addon's keys: `/pcbar bind` (or **Set Keybinds** on the Keybinds tab) opens bind mode, where you hover a slot and press a key. Escape over a slot clears it. Or set them in the game's own **Key Bindings** menu, under **AddOns → Peavers Consumable Bar**. Either way they are ordinary key bindings, saved with the rest of yours, and they work with the bar hidden or switched off.
+
+"Best" means the highest item level you can use, with conjured items first for drink and food. Buff food is never picked, so the Food key will not eat the feast you were saving, and potions that only work in one zone or in battlegrounds are left out.
+
+Healing and Mana are a `/castsequence` that starts over when combat ends. The game does not let an addon change what a key does mid-fight, so the sequence is what moves you from the stone to the potion: one press uses the Healthstone, the next the potion. Drink and food are rewritten as soon as a stack runs out.
+
+Knowing which consumables heal and which restore mana needs more than the item's class: healing, mana and combat potions share a subclass, and water shares one with buff food. The game's spell data does say, so `scripts/restores.py` reads it ahead of time, for retail and WoW Forever, and writes the list the keybinds use. It is generated, never kept by hand, and nothing is matched by name.
+
 ## In combat
 
 The bar hides itself in combat by default, and that is handled by the game rather than by this addon. It has to be: no addon may touch a button that can use an item once a fight has started. The rule is handed to the secure environment as a macro conditional before combat and the client applies it, so it works during the pull whether or not this addon is doing anything at all.
@@ -76,6 +95,7 @@ Anything that changes which buttons exist — looting a flask mid-fight, running
 - Works on WoW Forever, with its oils, stones and rogue poisons where you would look for them
 - Per-item switches that overrule the category both ways — show one item from a category you keep off, or hide one from a category you keep on
 - **Hide Conjured Items** for mage food and water
+- Keybinds for Healing, Mana, Drink and Food that always use your best item: Healthstone before potion, mage water before bought water
 - Rows or columns, with a configurable button size, spacing and wrap point
 - Grows left or right and up or down, so the bar can keep whichever edge you anchored it by
 - Shows always, only out of combat, or only in combat (set from Edit Mode), through the game's own secure visibility rules
@@ -100,6 +120,7 @@ To move it, press Escape and choose **Edit Mode**, then select the consumable ba
 
 - `/pcbar` - Open settings
 - `/pcbar list` - Print every consumable found, with its category
+- `/pcbar bind` - Set the Healing, Mana, Drink and Food keybinds
 - `/pcbar unlock` - Show the bar so it can be dragged
 - `/pcbar lock` - Finish positioning
 - `/pcbar reset` - Restore every setting to its default
