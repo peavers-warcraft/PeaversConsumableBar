@@ -143,8 +143,9 @@ function ConfigUI:BuildInfoPage(parentFrame)
             .. "right edge still.",
 
         { header = "In combat" },
-        "The bar hides itself in combat by default. That is handled by the game "
-            .. "rather than by this addon, which is the only way it can work: an "
+        "The bar stays on screen in combat by default. Show The Bar in Edit "
+            .. "Mode can hide it in combat instead, and that rule is handled by "
+            .. "the game rather than by this addon, which is the only way it can work: an "
             .. "addon may not touch a button that can use an item once a fight "
             .. "has started, so the rule is handed over before combat and the "
             .. "client applies it. Anything that changes which buttons exist "
