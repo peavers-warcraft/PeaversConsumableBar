@@ -373,12 +373,45 @@ function Bar:AcquireSlotButton(slot)
     return button
 end
 
+-- The separator between the keybind buttons and the items. Light grey rather
+-- than the border colour: the default border is black, and a black hairline on
+-- a bar with no background is invisible on most of the world.
+local SEPARATOR_THICKNESS = 2
+local SEPARATOR_COLOR = { 1, 1, 1, 0.45 }
+
+Bar.SEPARATORS = {
+    { value = "none", label = "None" },
+    { value = "line", label = "Line  |" },
+    { value = "dash", label = "Dash  -" },
+}
+
+--- The separator's length along the way the buttons fill, and across it. A
+--- line runs across the row, a little taller than the buttons so it reads as a
+--- divider rather than one more button edge; a dash runs along it.
+--- @return number|nil along, number across
+local function SeparatorShape(config, size)
+    if config.prioritySeparator == "line" then
+        return SEPARATOR_THICKNESS, math.floor(size * 1.2 + 0.5)
+    end
+    if config.prioritySeparator == "dash" then
+        return math.max(6, math.floor(size * 0.35 + 0.5)), SEPARATOR_THICKNESS
+    end
+    return nil, nil
+end
+Bar.SeparatorShape = SeparatorShape
+
 --- Place the buttons and size the frame around them.
 ---
 --- The frame is resized to fit its buttons, and the buttons are anchored from
 --- whichever of its corners the growth settings name. Bar:ApplyPosition pins the
 --- frame to the screen by that same corner, so that corner is the edge that
 --- stays still as the number of consumables changes.
+---
+--- Walked one button at a time along the fill direction, so the separator after
+--- the keybind buttons can take up room of its own: everything after it on the
+--- same line moves along by its width. It does not count towards Buttons Per
+--- Line, and it is left out when the keybind buttons end exactly at a wrap,
+--- where the new line already separates them.
 function Bar:Layout()
     local config = PCBar.Config
     local size = config.buttonSize or 36
@@ -389,39 +422,71 @@ function Bar:Layout()
 
     local corner, stepX, stepY = GrowthFrom(config)
 
+    local along, across = SeparatorShape(config, size)
+    local separatorAfter = along and (self.separatorAfter or 0) or 0
+    local padding = config.separatorPadding or 4
+
+    -- Offsets from the growth corner: `a` along the fill direction, `l` across
+    -- it, from line to line.
+    local function Place(region, a, l)
+        local x, y
+        if vertical then x, y = l, a else x, y = a, l end
+        region:ClearAllPoints()
+        region:SetPoint(corner, self.frame, corner, stepX * (PADDING + x), stepY * (PADDING + y))
+    end
+
+    local cursor, line, inLine, longest = 0, 0, 0, 0
+    local separator
+
     for index = 1, count do
+        if inLine == perLine then
+            line, cursor, inLine = line + 1, 0, 0
+        end
+
         local button = self.placed[index]
-        if button then
-            local offset = index - 1
-            local column, row
+        if button then Place(button.frame, cursor, line * (size + spacing)) end
 
-            -- perLine counts along the axis the buttons fill first: across a
-            -- row when horizontal, down a column when vertical.
-            if vertical then
-                column, row = math.floor(offset / perLine), offset % perLine
-            else
-                column, row = offset % perLine, math.floor(offset / perLine)
-            end
+        cursor = cursor + size + spacing
+        inLine = inLine + 1
+        longest = math.max(longest, cursor - spacing)
 
-            button.frame:ClearAllPoints()
-            button.frame:SetPoint(corner, self.frame, corner,
-                stepX * (PADDING + column * (size + spacing)),
-                stepY * (PADDING + row * (size + spacing)))
+        if index == separatorAfter and index < count and inLine < perLine then
+            -- The padding stands in for the spacing on both sides of it.
+            local start = cursor - spacing + padding
+            separator = {
+                a = start,
+                l = line * (size + spacing) + math.floor((size - across) / 2),
+            }
+            cursor = start + along + padding
         end
     end
 
-    local filled = math.min(count, perLine)
-    local lines = count > 0 and math.ceil(count / perLine) or 0
-
-    local columns, rows
-    if vertical then
-        columns, rows = lines, filled
-    else
-        columns, rows = filled, lines
+    if separator then
+        if not self.separator then
+            self.separator = self.frame:CreateTexture(nil, "ARTWORK")
+            self.separator:SetColorTexture(SEPARATOR_COLOR[1], SEPARATOR_COLOR[2],
+                SEPARATOR_COLOR[3], SEPARATOR_COLOR[4])
+        end
+        if vertical then
+            self.separator:SetSize(across, along)
+        else
+            self.separator:SetSize(along, across)
+        end
+        Place(self.separator, separator.a, separator.l)
+        self.separator:Show()
+    elseif self.separator then
+        self.separator:Hide()
     end
 
-    local width = columns > 0 and (columns * size + (columns - 1) * spacing) or 0
-    local height = rows > 0 and (rows * size + (rows - 1) * spacing) or 0
+    local lines = count > 0 and line + 1 or 0
+    local crossExtent = lines > 0 and (lines * size + (lines - 1) * spacing) or 0
+
+    local width, height
+    if vertical then
+        width, height = crossExtent, longest
+    else
+        width, height = longest, crossExtent
+    end
 
     self.frame:SetSize(
         math.max(MIN_SIZE, width + PADDING * 2),
@@ -468,6 +533,9 @@ function Bar:Apply(items)
     end
 
     self.placed = placed
+    -- Where the separator goes: after the last keybind button, and only when
+    -- there is an item after it to separate it from.
+    self.separatorAfter = (#slots > 0 and #items > 0) and #slots or 0
 
     self:Layout()
     self:ApplyChrome()
@@ -487,6 +555,7 @@ function Bar:ApplyConfig()
     if PCBar.Config.enabled == false then
         for _, button in pairs(self.slotButtons) do button:Release() end
         self.placed = {}
+        self.separatorAfter = 0
     end
 
     for _, button in ipairs(self.placed) do

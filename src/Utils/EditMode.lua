@@ -236,6 +236,20 @@ for _, slot in ipairs(PCBar.Priority.SLOTS) do
         hidden = function(cfg) return not cfg.priorityButtons end,
     }
 end
+EditMode.ENTRIES[#EditMode.ENTRIES + 1] = {
+    key = "prioritySeparator", label = "Separator", kind = "dropdown",
+    section = "keybinds", fallback = "line", values = Bar.SEPARATORS, revealsOthers = true,
+    desc = "What sits between the keybind buttons and your own items.",
+    hidden = function(cfg) return not cfg.priorityButtons end,
+}
+EditMode.ENTRIES[#EditMode.ENTRIES + 1] = {
+    key = "separatorPadding", label = "Separator Padding", kind = "slider",
+    section = "keybinds", min = 0, max = 16, step = 1, unit = "px", default = 4,
+    desc = "Space on each side of the separator.",
+    hidden = function(cfg)
+        return not cfg.priorityButtons or cfg.prioritySeparator == "none"
+    end,
+}
 
 --------------------------------------------------------------------------------
 -- Registration
