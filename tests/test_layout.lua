@@ -227,6 +227,7 @@ end
 
 -- A 1000x800 screen, and a bar whose rectangle is wherever the test says.
 local SCREEN_W, SCREEN_H = 1000, 800
+---@diagnostic disable-next-line: missing-fields
 _G.UIParent = {
     GetLeft = function() return 0 end,
     GetRight = function() return SCREEN_W end,

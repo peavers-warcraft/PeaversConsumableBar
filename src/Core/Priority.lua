@@ -168,7 +168,7 @@ function Priority:Collect()
             local itemID = info and info.itemID
             local value = itemID and restores[itemID]
 
-            if value and not seen[itemID] then
+            if itemID and value and not seen[itemID] then
                 seen[itemID] = true
                 local usable, waiting = Usable(itemID)
                 pending = pending or waiting
