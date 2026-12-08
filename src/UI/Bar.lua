@@ -388,7 +388,7 @@ Bar.SEPARATORS = {
 --- The separator's length along the way the buttons fill, and across it. A
 --- line runs across the row, a little taller than the buttons so it reads as a
 --- divider rather than one more button edge; a dash runs along it.
---- @return number|nil along, number across
+--- @return number|nil along, number|nil across
 local function SeparatorShape(config, size)
     if config.prioritySeparator == "line" then
         return SEPARATOR_THICKNESS, math.floor(size * 1.2 + 0.5)
@@ -450,7 +450,7 @@ function Bar:Layout()
         inLine = inLine + 1
         longest = math.max(longest, cursor - spacing)
 
-        if index == separatorAfter and index < count and inLine < perLine then
+        if along and across and index == separatorAfter and index < count and inLine < perLine then
             -- The padding stands in for the spacing on both sides of it.
             local start = cursor - spacing + padding
             separator = {
@@ -461,7 +461,7 @@ function Bar:Layout()
         end
     end
 
-    if separator then
+    if separator and along and across then
         if not self.separator then
             self.separator = self.frame:CreateTexture(nil, "ARTWORK")
             self.separator:SetColorTexture(SEPARATOR_COLOR[1], SEPARATOR_COLOR[2],

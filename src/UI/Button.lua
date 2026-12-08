@@ -235,7 +235,10 @@ end
 function Button:RefreshHotkey()
     local key = self.slot and GetBindingKey and GetBindingKey(self.slot.command)
     if key and GetBindingText then
-        key = GetBindingText(key, true)
+        -- The client takes `abbreviate` second (ActionButton passes 1 there);
+        -- the annotation in the API library lists a `prefix` string instead.
+        local bindingText = GetBindingText --[[@as fun(key: string, abbreviate?: boolean): string]]
+        key = bindingText(key, true)
     end
     self.hotkey:SetText(key or "")
 end

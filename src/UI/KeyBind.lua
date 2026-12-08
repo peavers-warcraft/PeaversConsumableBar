@@ -238,7 +238,7 @@ function KeyBind:BuildBanner()
     -- However it was closed - Done, Escape, or combat - the overlays go with it.
     banner:SetScript("OnHide", function() KeyBind:Exit() end)
     banner:RegisterEvent("PLAYER_REGEN_DISABLED")
-    banner:SetScript("OnEvent", function(self) self:Hide() end)
+    banner:SetScript("OnEvent", function(frame) frame:Hide() end)
 
     self.banner = banner
     return banner
