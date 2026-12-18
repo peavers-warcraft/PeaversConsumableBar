@@ -23,8 +23,8 @@ on:
         default: false
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
+  id-token: write # mint the GitHub App token via Vault OIDC
 
 concurrency:
   group: forever-data
@@ -34,7 +34,14 @@ jobs:
   regenerate:
     runs-on: ${{ vars.RUNNER_LABEL || 'blacksmith-4vcpu-ubuntu-2404' }}
     steps:
+      # Only the App may push to master, so the workflow's own token is not enough.
+      - name: Mint GitHub App token (Vault OIDC)
+        id: ghtoken
+        uses: peavers/.github/actions/gh-app-token@v1
+
       - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.ghtoken.outputs.token }}
 
       - name: Rebuild the list from the newest Forever build
         run: python3 scripts/forever_enhancements.py
@@ -67,8 +74,6 @@ jobs:
 
       - name: Commit and release
         if: steps.diff.outputs.changed == 'true' && !inputs.dry_run && github.ref == 'refs/heads/master'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           build=$(sed -n 's/^-- WoW Forever \([0-9.]*\):.*/\1/p' src/Data/ForeverEnhancements.lua)
           git config user.name "Chris Turner"
@@ -76,7 +81,5 @@ jobs:
           git add src/Data/
           # A fix: subject, so the in-game changelog says what changed for players.
           git commit -m "fix: Updates consumable data for WoW Forever ${build} and retail"
+          # The App's push starts release.yml, like any other push to master.
           git push origin HEAD:master
-          # A push made with GITHUB_TOKEN starts no workflows, so Release would
-          # never see it. workflow_dispatch is the one event that token may start.
-          gh workflow run release.yml --ref master
